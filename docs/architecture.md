@@ -66,8 +66,9 @@ impossible:
   independently. The operands are joined with `and`/`or` and every operand is
   parenthesised, so the meaning does not depend on the reader knowing that SpEL
   binds `and` tighter than `or`.
-- A pattern tagged `logic` is the exception: it expresses a conjunction or
-  disjunction as a single SpEL expression (`a and b` → `(a) and (b)`), so it does
+- A pattern tagged `logic` or `elvis` is the exception: it expresses a
+  conjunction, disjunction or default value as a single SpEL expression
+  (`a and b` → `(a) and (b)`, `name or Guest` → `name ?: 'Guest'`), so it does
   represent the whole sentence and is preferred over decomposition.
 - If any clause cannot be converted, the whole-sentence match is **not** used as a
   fallback — that match is the truncation being prevented. The request fails with
@@ -118,9 +119,8 @@ phrasings.
 
 ## Validation
 
-`ValidationPipeline#validate(expression, contextSchema?)` runs four stages and
-then a gate. A stage rejects by producing an **error**; warnings never change
-`valid`.
+`ValidationPipeline#validate(expression, contextSchema?)` runs five stages. A
+stage rejects by producing an **error**; warnings never change `valid`.
 
 | Stage | Rejects |
 |---|---|
@@ -128,7 +128,10 @@ then a gate. A stage rejects by producing an **error**; warnings never change
 | type | *(advisory only today)* |
 | semantic | *(advisory only today)* |
 | context | a reference absent from a supplied `contextSchema`; a field absent from `contextSchema.root`; an undeclared bean |
-| parse gate | an expression that is manifestly incomplete, such as one ending in an operator |
+| final | an expression that is manifestly incomplete, such as one ending in an operator |
+
+References are matched with Unicode identifiers, so `#金额` and `#order.金额`
+are checked like their ASCII equivalents.
 
 The context stage needs a schema: without one, a typo such as `#unknownRef` and a
 legitimate runtime variable such as `#currentUser` are indistinguishable, and
@@ -162,6 +165,8 @@ caller supplies the evaluator.
 | Supply schema context | `options.contextSchema`, or `options.context` with a plain object |
 | Choose the field policy | `new PatternMatcher(patterns, { fieldPolicy })` |
 | Cap LLM use | `options.offlineOnly`, or `config.patternMinConfidence` / `templateMinConfidence` |
+| Control safety per call | `options.enableValidation`, `options.enableSelfCorrection`, `options.minConfidence`, `options.preferredProvider` |
+| Inspect a decision | `options.debug` (`GenerateResult.debugInfo`) or `engine.explain(nl)` |
 
 ## Testing
 

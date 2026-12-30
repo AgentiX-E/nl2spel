@@ -81,7 +81,7 @@ implementation. `{field}` is your schema's property name; the dictionary in
 
 | You write | You get |
 |---|---|
-| `amount > 100 and status == done` | `(amount > 100) and (status == done)` |
+| `amount > 100 and status == done` | `(#amount > 100) and (#status == 'done')` |
 | `VIP or amount > 1000` | `(VIP) or (amount > 1000)` |
 | `用户是管理员` | `hasRole('管理员')` |
 | `是否已支付` | `#已支付` |
@@ -173,27 +173,26 @@ or a field of the root. Without a schema there is no way to tell a typo from a
 legitimate runtime variable such as `#currentUser`, so nothing is rejected — that
 is a deliberate choice, not a gap.
 
+## Generation options
+
+| Option | Default | Effect |
+|---|---|---|
+| `offlineOnly` | `false` | Stops after Pattern and Template, without network access |
+| `preferredProvider` | — | Tries the named LLM provider before the registry order |
+| `minConfidence` | `0.5` | Rejects an expression whose confidence is below the floor |
+| `enableValidation` | `true` | Runs the validation gates on each layer's result |
+| `enableSelfCorrection` | router config (`true`) | Runs the LLM self-correction loop when a schema is supplied |
+| `language` | auto | Selects the `zh` or `en` prompt variant |
+| `debug` | `false` | Attaches `debugInfo` (pattern, intent, template, provider, corrections) |
+| `contextSchema` / `context` | — | Supplies a schema directly or extracts one from a plain object |
+
 ## Known limitations
 
-- **Chinese field names need a matching engine build.** Expressions such as
-  `#姓名 != null` are legal Spring, but the `@agentix-e/spel-ts` release this
-  package currently depends on rejects non-ASCII identifiers, so the expression
-  will not evaluate until that dependency is updated.
 - **A verb phrase with no pattern is refused.** `订单已确认` has no pattern, so a
   sentence containing it fails rather than silently dropping it. Phrase it as a
   comparison (`订单状态等于已确认`) or a boolean field (`订单已确认` as a schema
   property) until a pattern covers it.
-- **Some patterns are shadowed on their own example.** `CN-BOOL-TRUE`,
-  `CN-BOOL-FALSE` and `CN-LOGIC-NOT` satisfy their isolated contract, but a
-  higher-priority pattern claims the input first for the phrasing each one
-  documents, so the documented phrasing does not reach them:
-
-  | Pattern | Its example | What actually matches | Still reachable via |
-  |---|---|---|---|
-  | `CN-BOOL-TRUE` | `用户是VIP` | `CN-PERM-ROLE` → `hasRole('VIP')` | `用户==VIP` |
-  | `CN-BOOL-FALSE` | `用户不是VIP` | `CN-NE-STATUS` → `#用户 != 'VIP'` | `用户非VIP` |
-  | `CN-LOGIC-NOT` | `不是有效` | `CN-COLL-CONTAINS` → `#不.contains('有效')` | `不是 a b` |
-
-  Each is reachable through another surface form, so none is dead code — but the
-  phrase each one advertises as its example gives a different answer. Fixing it
-  means adjusting pattern priorities, which is recorded rather than done.
+- **Offline mode never guesses.** If neither a pattern nor a fully filled template
+  applies, `generate(..., { offlineOnly: true })` throws
+  `Cannot generate expression offline` rather than returning an expression with
+  unresolved slots.

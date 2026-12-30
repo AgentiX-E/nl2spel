@@ -2,20 +2,27 @@
 
 > Natural Language → Spring Expression Language (SpEL) Generation Engine
 >
-> Four-layer hybrid architecture (Pattern Matching + Semantic Slots + LLM API + WebLLM Local), supporting Chinese & English
+> Four-layer hybrid architecture (Pattern Matching + Semantic Templates + LLM API + WebLLM Local), supporting Chinese & English
 
 [![CI](https://github.com/AgentiX-E/nl2spel/actions/workflows/ci.yml/badge.svg)](https://github.com/AgentiX-E/nl2spel/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/)
+[![Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 [![Benchmark](https://img.shields.io/badge/benchmark-latest-blue)](https://agentix-e.github.io/nl2spel/benchmark/)
 [![Coverage](https://img.shields.io/badge/coverage-report-blue)](https://agentix-e.github.io/nl2spel/coverage/)
-[![npm](https://img.shields.io/npm/v/@agentix-e/nl2spel?color=blue)](https://www.npmjs.com/package/@agentix-e/nl2spel)
+[![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#package-structure)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-green)](https://nodejs.org/)
 
 ## What is NL2SpEL?
 
-**NL2SpEL** converts natural language input (Chinese or English) into valid Spring Expression Language (SpEL) expressions. It uses a **four-layer hybrid engine** that cascades through Pattern Matching (63 bilingual patterns, < 1ms P99), Semantic Templates (15 intent types), LLM API (7 preset providers + custom), and optional browser-local WebLLM inference — always choosing the fastest, most accurate strategy available.
+**NL2SpEL** converts natural-language input (Chinese or English) into Spring Expression Language (SpEL) expressions. It uses a **four-layer hybrid engine** that cascades through:
+
+1. **Layer 0 — Pattern matching**: 63 bilingual patterns, average match latency bounded by the ≤ 1 ms benchmark SLO.
+2. **Layer 1 — Semantic templates**: 15 intent types, offline, used when no pattern matches.
+3. **Layer 2 — LLM API**: 7 preset OpenAI-compatible providers plus custom endpoints.
+4. **Layer 3 — WebLLM**: optional browser-local inference via `@mlc-ai/web-llm`.
+
+The engine returns the first layer that produces a validated expression. It never emits a partial rule for a compound sentence: if a clause cannot be converted, the request fails with `UnconvertibleClauseError` naming the clause.
 
 ### When should I use it?
 
@@ -26,60 +33,61 @@
 
 ---
 
-
 ## Architecture Overview
 
 ```
                     ┌─────────────────────────────────┐
-                    │        NL2SpEL Engine            │
+                    │        NL2SpelEngine            │
                     │  generate({ offlineOnly, ... }) │
                     │  generateBatch / explain        │
                     └───────────────┬─────────────────┘
                                     │
                     ┌───────────────▼─────────────────┐
-                    │       StrategyRouter             │
-                    │  Pattern → Template → LLM        │
+                    │       StrategyRouter            │
+                    │  Pattern → Template → LLM       │
                     └───────┬───────┬───────┬─────────┘
                             │       │       │
               ┌─────────────▼─┐  ┌──▼───┐  ┌▼──────────┐
-              │  Layer 0      │  │Layer1│  │  Layer 2   │
-              │  Pattern Match │  │ Templ│  │  LLM API   │
-              │  (63 patterns) │  │ (15  │  │  (7 presets│
-              │  < 1ms P99     │  │intents│  │  + custom) │
-              └────────────────┘  └──────┘  └────────────┘
+              │  Layer 0      │  │Layer1│  │  Layer 2  │
+              │  Pattern Match │  │ Templ│  │  LLM API  │
+              │  (63 patterns) │  │ (15  │  │  (7 preset│
+              │                │  │intents│ │  + custom)│
+              └────────────────┘  └──────┘  └───────────┘
                                                     │
                                           ┌─────────▼─────────┐
                                           │  Layer 3 (optional)│
-                                          │  WebLLM + GBNF     │
-                                          │  Browser-only       │
+                                          │  WebLLM provider   │
+                                          │  + GBNF generator  │
+                                          │  Browser-only      │
                                           └────────────────────┘
 ```
 
+GBNF grammars are generated for engines that accept llama.cpp grammar constraints; `@mlc-ai/web-llm` does not currently expose a grammar parameter, so the provider does not auto-inject them.
+
 ## Package Structure
 
-| Package | Description | Tests | Dependencies |
-|---|------|------|------|
-| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core Engine | 877 | Zero external deps |
-| [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API Provider | 59 | core |
-| [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM | 71 | core |
+| Package | Description | Tests | Runtime dependencies |
+|---|---|---|---|
+| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 980 | `@agentix-e/spel-ts` ^2.0.2 |
+| [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 62 (+16 optional live integration tests) | peer `@agentix-e/nl2spel` |
+| [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 79 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
 
-- [API Documentation](https://agentix-e.github.io/nl2spel/api)
-- [Coverage Report](https://agentix-e.github.io/nl2spel/coverage)
-- [Performance Benchmark](https://agentix-e.github.io/nl2spel/benchmark)
+All test counts are the numbers reported by `pnpm -r run test` on the current tree. None of the packages has been published to npm yet.
+
+- [API Documentation](https://agentix-e.github.io/nl2spel/api/nl2spel/)
+- [Coverage Report](https://agentix-e.github.io/nl2spel/coverage/)
+- [Performance Benchmark](https://agentix-e.github.io/nl2spel/benchmark/)
+- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md)
 
 ## Quick Start
 
 ### Installation
 
+The packages are not published to npm yet; use the workspace build (`pnpm build`) or a packed tarball for now.
+
 ```bash
-# Core engine (offline-ready)
-npm install @agentix-e/nl2spel
-
-# LLM API Provider (optional)
-npm install @agentix-e/nl2spel-openai
-
-# WebLLM Provider (optional, browser-only)
-npm install @agentix-e/nl2spel-webllm
+pnpm install
+pnpm build
 ```
 
 ### Basic Usage
@@ -89,14 +97,19 @@ import { NL2SpelEngine } from '@agentix-e/nl2spel';
 
 const engine = new NL2SpelEngine();
 
-// Pattern matching (offline, < 1ms)
-const r1 = await engine.generate('Order amount greater than 1000');
-// { expression: "#order.amount > 1000", strategy: "pattern", confidence: 0.95 }
+// Layer 0 pattern matching (offline, no API key)
+const r1 = await engine.generate('amount > 1000', { offlineOnly: true });
+// { expression: '#amount > 1000', strategy: 'pattern', confidence: 0.98 }
 
-// Semantic slot filling
-const r2 = await engine.generate('Age between 18 and 60');
-// { expression: "#user.age between {18, 60}", strategy: "template", confidence: 0.9 }
+const r2 = await engine.generate('年龄在18到60之间', { offlineOnly: true });
+// { expression: '#age between {18, 60}', strategy: 'pattern', confidence: 0.95 }
+
+// Compound rules are decomposed clause by clause
+const r3 = await engine.generate('amount > 100 and amount < 5000', { offlineOnly: true });
+// { expression: '(#amount > 100) and (#amount < 5000)', strategy: 'pattern', confidence: 0.98 }
 ```
+
+Every phrasing documented in [the user guide](./docs/user-guide.md#verified-phrasings) is asserted end to end by `nl-to-spel-corpus.test.ts`.
 
 ### LLM Provider
 
@@ -108,68 +121,86 @@ const engine = new NL2SpelEngine();
 engine.registerProvider(
   new OpenAICompatibleProvider({
     provider: 'deepseek',
-    apiKey: 'sk-...',
+    apiKey: process.env.DEEPSEEK_API_KEY!, // keep keys in the environment, never in source
   })
 );
 
-const result = await engine.generate(
-  'Filter orders with amount greater than 1000 and status is shipped'
-);
+const result = await engine.generate('一个需要理解的复杂规则');
 ```
 
 ### Batch Generation
 
 ```typescript
-const results = await engine.generateBatch([
-  'Amount greater than 100',
-  'User is VIP',
-  'Note is not empty and status is confirmed',
-]);
+const results = await engine.generateBatch(
+  ['订单金额大于1000', '用户是VIP', '备注为空'],
+  { offlineOnly: true }
+);
 ```
 
 ### Debug / Explain
 
 ```typescript
-const explanation = await engine.explain('Order amount greater than 1000 and user is VIP');
-console.log(explanation.intent);     // { primary: "LOGICAL", complexity: 25, ... }
-console.log(explanation.strategy);   // "pattern" | "template" | "llm-api"
+const explanation = await engine.explain('amount > 1000');
+console.log(explanation.intent);   // { primary: 'COMPARISON', complexity: 20.6, all: [...] }
+console.log(explanation.strategy); // 'pattern'
+console.log(explanation.patternId); // 'EN-CMP-GT'
+
+// Per-call debug details are returned only when requested
+const { debugInfo } = await engine.generate('amount > 1000', { debug: true });
 ```
+
+### Generation Options
+
+| Option | Default | Effect |
+|---|---|---|
+| `offlineOnly` | `false` | Stop after Pattern + Template layers; never touch the network |
+| `preferredProvider` | — | Try the named provider before the registry order |
+| `minConfidence` | `0.5` | Reject results below this confidence |
+| `enableValidation` | `true` | Run the validation gates on each layer's result |
+| `enableSelfCorrection` | router config (`true`) | Run the LLM self-correction loop when a schema is supplied |
+| `language` | auto | `'zh'` or `'en'` prompt variant |
+| `debug` | `false` | Attach `debugInfo` to the result |
+| `contextSchema` / `context` | — | Supply schema directly or extract it from a plain object |
 
 ## Performance SLO
 
-| Metric | Target | Actual |
-|------|------|------|
-| Pattern match latency (P99) | ≤ 1ms | < 0.5ms |
-| Template generation latency | ≤ 10ms | < 5ms |
-| Intent classification | < 5ms | < 2ms |
+`packages/nl2spel/benchmark.mjs` runs in CI and exits non-zero when any target is
+missed:
 
-[View full performance benchmark →](https://agentix-e.github.io/nl2spel/benchmark)
+| Metric | SLO target |
+|---|---|
+| Pattern match average | ≤ 1 ms |
+| Intent classification average | ≤ 5 ms |
+| Template generation average | ≤ 10 ms |
+| Validation pipeline average | ≤ 5 ms |
 
-## Strategy & Accuracy
+[View the latest benchmark results →](https://agentix-e.github.io/nl2spel/benchmark/)
 
-| Difficulty | Tests | Pattern | Template | LLM (GPT-4o-mini) | Combined Target |
-|------|-------|---------|----------|-------------------|---------|
-| Easy | 50 | 80% | 10% | 5% | ≥ 95% |
-| Medium | 70 | — | 60% | 28% | ≥ 88% |
-| Hard | 30 | — | — | 80% | ≥ 80% |
+## Verification
+
+| Gate | Current status |
+|---|---|
+| `@agentix-e/nl2spel` tests | 980 passing |
+| `@agentix-e/nl2spel-webllm` tests | 79 passing |
+| `@agentix-e/nl2spel-openai` tests | 62 passing, 16 optional live-API tests skipped without `DEEPSEEK_API_KEY` |
+| Coverage thresholds (statements / branches / functions / lines) | ≥ 95% in every package and dimension |
+| Dependency audit | `pnpm audit` reports no known vulnerabilities |
+
+Coverage and test counts are enforced by `pnpm -r run test --coverage` and reproduced by the CI workflow. There is no published third-party accuracy benchmark for this project; routing quality is verified with the contract tests and the end-to-end corpus in the test suite.
 
 ## FAQ
 
 ### What SpEL features can NL2SpEL generate?
-NL2SpEL generates expressions covering comparisons, logical operators, collection selection/projection, method invocation, and type references. Simple patterns (63 bilingual) are matched offline; complex multi-clause expressions are routed to the LLM layer.
+NL2SpEL generates expressions covering comparisons, logical operators, null checks, ranges, strings, collections, selection/projection, method invocation, permissions and type references. Simple patterns (63 bilingual) are matched offline; compound sentences are decomposed clause by clause; remaining sentences go to the template layer and then to the LLM layer (or are refused in offline mode).
 
 ### Do I need an API key?
-No — for Layers 0–1 (pattern matching and semantic templates). API keys are only needed for Layer 2 (LLM API providers like DeepSeek, OpenAI) and Layer 3 (WebLLM is fully local with WebGPU acceleration).
+No — for Layers 0–1 (pattern matching and semantic templates). API keys are only needed for Layer 2 (LLM API providers like DeepSeek, OpenAI) and Layer 3 (WebLLM runs locally with WebGPU). Keys are read from the environment; they are never part of this repository.
 
 ### Can I run it entirely offline in the browser?
 Yes. Combine `@agentix-e/nl2spel` (offline patterns + templates) with `@agentix-e/nl2spel-webllm` (local Gemma/Phi models via WebGPU) for a fully offline, no-data-leaves-browser experience.
 
 ### How accurate is it?
-| Difficulty | Combined Target |
-|------------|-----------------|
-| Easy (50 tests) | ≥ 95% |
-| Medium (70 tests) | ≥ 88% |
-| Hard (30 tests) | ≥ 80% |
+There is no independent accuracy benchmark to quote. Correctness is guarded by two complementary suites: `builtin-patterns.contract.test.ts` asserts each pattern reproduces its declared examples in isolation, and `nl-to-spel-corpus.test.ts` asserts the expression callers actually receive end to end, including compound sentences and refusals.
 
 ## Development
 
@@ -178,11 +209,12 @@ pnpm install
 pnpm build
 pnpm test
 pnpm lint
+pnpm format:check
 ```
 
 ## License
 
-Built on [@agentix-e/spel-ts](https://github.com/AgentiX-E/spel-ts) — pure TypeScript SpEL evaluator.
+Built on [@agentix-e/spel-ts](https://github.com/AgentiX-E/spel-ts) — TypeScript SpEL parser and evaluator.
 
 ## Ecosystem
 - [@agentix-e/spel-ts](https://github.com/AgentiX-E/spel-ts) — SpEL parser and evaluator

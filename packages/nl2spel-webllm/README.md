@@ -2,17 +2,17 @@
 
 > Browser-local LLM Provider for @agentix-e/nl2spel
 >
-> GBNF grammar-constrained decoding · 4 optimized models · Zero API cost · WebLLM handles GPU detection natively
+> GBNF grammar generator · 4 optimized models · Zero API cost · WebLLM handles GPU detection natively
 
-[![npm](https://img.shields.io/npm/v/@agentix-e/nl2spel-webllm?color=blue)](https://www.npmjs.com/package/@agentix-e/nl2spel-webllm)
-[![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/modules/nl2spel_webllm.html)
+[![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
+[![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel-webllm/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 
 ---
 
 ## API Documentation
 
-→ [nl2spel-webllm API](https://agentix-e.github.io/nl2spel/api/modules/nl2spel_webllm.html)
+→ [nl2spel-webllm API](https://agentix-e.github.io/nl2spel/api/nl2spel-webllm/)
 
 ## Model Configurations (4)
 
@@ -33,7 +33,7 @@ const engine = new NL2SpelEngine();
 
 // Auto-select the best model for the current device
 const modelName = recommendModel(4);  // 4GB VRAM
-// → 'qwen2.5-1.5b' (fastest)
+// → 'qwen2.5-1.5b' (fastest model that fits)
 
 const provider = new WebLLMProvider({
   model: modelName,
@@ -44,17 +44,23 @@ await provider.initialize();
 engine.registerProvider(provider);
 
 // Zero API cost, local browser inference
-const result = await engine.generate('Amount greater than 1000');
+const result = await engine.generate('amount > 1000');
 ```
+
+`generateStream()` yields the complete result as a single chunk; WebLLM's
+streaming API is not wired into this provider.
 
 ## GBNF Grammar Constraints
 
-The WebLLM Provider constrains LLM output via dynamically generated GBNF grammar, ensuring **100% valid SpEL expressions**:
+`GBNFGenerator` produces a llama.cpp-compatible GBNF grammar from an optional
+`ContextSchema`. It is a standalone utility: `@mlc-ai/web-llm` does not currently
+accept a grammar parameter, so the provider does not inject the grammar into its
+requests.
 
 ```typescript
 import { GBNFGenerator } from '@agentix-e/nl2spel-webllm';
 
-const gen = new GBNFGenerator({ injectContext: true });
+const gen = new GBNFGenerator({ injectContext: true, restrictTo: 'boolean' });
 const grammar = gen.generate({
   root: { name: 'order', type: 'Order', fields: { amount: { type: 'number' } }, methods: {} },
   variables: { user: { type: 'object' } },
@@ -63,8 +69,11 @@ const grammar = gen.generate({
   functions: {},
 });
 
-// grammar output can be directly injected into WebLLM's grammar parameter
+// Use the generated grammar with an engine that accepts llama.cpp GBNF grammars
 ```
+
+`restrictTo` supports `'expression'` (default), `'boolean'`, `'number'` and
+`'string'`; only identifiers declared by the supplied schema are injected.
 
 ## Browser Requirements
 

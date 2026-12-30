@@ -2,10 +2,10 @@
 
 > Natural Language → SpEL Core Engine
 >
-> Zero external deps · Four-layer hybrid architecture · 534 tests · Chinese & English
+> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 980 tests · Chinese & English
 
-[![npm](https://img.shields.io/npm/v/@agentix-e/nl2spel?color=blue)](https://www.npmjs.com/package/@agentix-e/nl2spel)
-[![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/modules.html)
+[![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
+[![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 [![Coverage](https://img.shields.io/badge/coverage-report-blue)](https://agentix-e.github.io/nl2spel/coverage/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 
@@ -13,7 +13,7 @@
 
 ## API Documentation
 
-Full API documentation → [nl2spel API](https://agentix-e.github.io/nl2spel/api/modules.html)
+Full API documentation → [nl2spel API](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 
 ## Core Modules
 
@@ -24,7 +24,7 @@ import {
   IntentClassifier,     // Layer 1: Intent classification (15 NLIntent types)
   TemplateEngine,       // Layer 1: Template filling (15 template categories)
   PromptBuilder,        // Layer 2: LLM Prompt construction
-  ValidationPipeline,   // Validation pipeline (4 stages)
+  ValidationPipeline,   // Validation pipeline (5 stages: parse, type, semantic, context, final)
   AutoFixer,            // Auto-fixer (10 error types)
   SelfCorrectionLoop,   // Self-correction loop (max 3 iterations)
   StrategyRouter,       // Strategy router (Pattern → Template → LLM)
@@ -35,16 +35,19 @@ import {
 } from '@agentix-e/nl2spel';
 ```
 
+`@agentix-e/spel-ts` is a runtime dependency: the validation pipeline uses its
+tokenizer for structural checks and literal boundaries.
+
 ## Architecture
 
 ```
 NL2SpelEngine
 ├── StrategyRouter          (Three-layer strategy routing)
-│   ├── Layer 0: PatternMatcher    (63 built-in patterns, P99 < 1ms)
+│   ├── Layer 0: PatternMatcher    (63 built-in patterns, ≤ 1ms average SLO)
 │   ├── Layer 1: TemplateEngine    (15 intents, 15 template categories)
 │   └── Layer 2: LLMProvider       (Pluggable, via ProviderRegistry)
-├── ValidationPipeline      (Parse → Type → Semantic → Context)
-├── AutoFixer               (=== → ==, && → and, paren fixes...)
+├── ValidationPipeline      (Parse → Type → Semantic → Context → Final)
+├── AutoFixer               (=== → ==, && → and, unterminated literal, ...)
 ├── SelfCorrectionLoop       (Max 3 correction iterations)
 ├── ContextExtractor         (Auto-extract ContextSchema)
 └── PromptBuilder            (Chinese/English System Prompt + EBNF + Few-Shot)
@@ -58,23 +61,29 @@ import { NL2SpelEngine } from '@agentix-e/nl2spel';
 const engine = new NL2SpelEngine();
 
 // Offline mode (no LLM dependency)
-const result = await engine.generate('Order amount greater than 1000', { offlineOnly: true });
-console.log(result.expression);  // #order.amount > 1000
-console.log(result.strategy);    // pattern
+const result = await engine.generate('amount > 1000', { offlineOnly: true });
+console.log(result.expression); // #amount > 1000
+console.log(result.strategy);   // pattern
 ```
+
+See the [User Guide](../../docs/user-guide.md) for the verified phrasing table,
+compound-sentence rules, field naming and strict field policy.
 
 ## Performance
 
-| Metric | Value |
-|------|------|
-| Pattern match P99 | < 0.5ms |
-| Template generation | < 5ms |
-| Intent classification | < 2ms |
-| Validation pipeline | < 5ms |
+Measured by `packages/nl2spel/benchmark.mjs` in CI; the script fails when a
+target is missed.
+
+| Metric | SLO target |
+|--------|-------|
+| Pattern match average | ≤ 1ms |
+| Intent classification average | ≤ 5ms |
+| Template generation average | ≤ 10ms |
+| Validation pipeline average | ≤ 5ms |
 
 ## License
 
-Built on [@agentix-e/spel-ts](https://github.com/AgentiX-E/spel-ts) — pure TypeScript SpEL evaluator.
+Built on [@agentix-e/spel-ts](https://github.com/AgentiX-E/spel-ts) — TypeScript SpEL parser and evaluator.
 
 ## Ecosystem
 - [@agentix-e/spel-ts](https://github.com/AgentiX-E/spel-ts) — SpEL parser and evaluator

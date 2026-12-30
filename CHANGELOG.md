@@ -2,6 +2,73 @@
 
 All notable changes to the NL2SpEL project.
 
+## [Unreleased]
+
+### Added
+
+- **Engine options that previously did nothing now take effect.** `debug`
+  populates `GenerateResult.debugInfo` (pattern, intent, template, provider,
+  corrections); `minConfidence` enforces a caller-side floor; `enableValidation`,
+  `enableSelfCorrection` and `language` are forwarded to the router per call;
+  the constructor's `patternMinConfidence` is honoured in `offlineOnly` mode.
+  `StrategyRouter#generate` accepts an optional `GenerateRuntimeOptions`
+  fourth argument.
+- **`patternExpressesWholeSentence`** — shared predicate treating both `logic`
+  and `elvis` patterns as whole-sentence answers, so `用户名或者匿名用户` resolves
+  to `#name ?: '匿名用户'` instead of failing decomposition.
+- **Unicode reference support in the context stage.** `#金额`, `#order.金额`,
+  `@订单服务` and self-comparisons are now matched and validated; they were
+  invisible to the ASCII-only `\w` scan and rejected as unknown references.
+- Regression suites: `regression-fixes.test.ts` in all three packages, plus the
+  full verified-phrasing table from `docs/user-guide.md` in
+  `nl-to-spel-corpus.test.ts` (86 assertions per run). The `isAscii` skip guards
+  are gone now that `@agentix-e/spel-ts` 2.0.2 parses Unicode identifiers.
+
+### Fixed
+
+- **Pattern shadowing.** `CN-PERM-ROLE` no longer claims any `<subject>是<value>`
+  sentence, so `订单状态是已发货` is equality (`#订单状态 == '已发货'`) and
+  `账号是否是Admin类型` is a type check (`#账号 instanceof T(Admin)`).
+  Collection patterns are restricted to collection fields and outrank the generic
+  comparison/null patterns, so `订单列表为空` is `#订单列表.isEmpty()`,
+  `订单列表有数量` style inputs use `.size()`, and scalar `备注为空` is still a
+  null check. `CN-EQ-STATUS` ignores `是否` and boolean literals; `CN-BOOL-TRUE`
+  and `CN-BOOL-FALSE` require explicit truth words; `CN-LOGIC-NOT` outranks
+  `contains`, making `不是有效` become `!(有效)`.
+- **Template output.** `RANGE-BETWEEN` emitted `{{18, 60}}`; boolean templates
+  turned `订单状态是已发货` into `#order.status == true`; templates with
+  unfilled placeholders were returned by `offlineOnly` as `${left}` expressions.
+  Ranges use single braces, boolean templates require an explicit truth word or
+  question form, and the engine refuses a template with unfilled slots.
+- **Slot substitution.** `PatternMatcher#fillTemplate` performed chained string
+  replacements, interpreting `$&`/`$1` in captured values and stripping `{x}`
+  from literal values. It now substitutes in one pass with a replacer function.
+- **Providers.** `OpenAICompatibleProvider` no longer parses the body as JSON
+  before checking `response.ok` (non-JSON gateway errors crashed), retries only
+  retryable errors (408/429/5xx/transport), reads stream lines with a buffer so
+  chunks split across reads reassemble, handles trailing lines without a newline,
+  applies a timeout to streaming, and reports stream error events. `WebLLMProvider`
+  resets a failed initialization promise so initialization can be retried, awaits
+  `unload()` in `dispose()`, and no longer double-initializes in `generateStream`.
+- **GBNF generator.** `restrictTo: 'number' | 'string'` now selects the matching
+  root rule, and the hard-coded identifier vocabulary is gone: only identifiers
+  declared by the schema are injected.
+- **Range template/pattern parity** and stale documentation claims across
+  `README.md`, `docs/architecture.md`, `docs/user-guide.md`, package READMEs and
+  the CI landing page.
+
+### Changed
+
+- **`@agentix-e/spel-ts` is a real dependency**, not an optional peer. The
+  validation pipeline imports its tokenizer at runtime.
+- Dependencies and CI actions refreshed: `typescript ^5.9.3`, `vitest ^4.1.12`,
+  `@vitest/coverage-v8 ^4.1.12`, `vite ^8.4.6`, `esbuild ^0.28.1`,
+  `minimatch >=11.0.8` (with a `pnpm patch` for `typedoc@0.28.20`, which still
+  calls the removed `Minimatch#matchOne`), GitHub Actions pinned to current
+  SHAs. `pnpm audit` reports no known vulnerabilities.
+- `benchmark.mjs` now also measures template generation and validation, and exits
+  non-zero when an SLO is missed so CI enforces it.
+
 ## [1.4.1] — 2026-09-14
 
 ### Fixed
@@ -49,9 +116,9 @@ All notable changes to the NL2SpEL project.
 
 ### Changed
 - Development and verification now run against `@agentix-e/spel-ts` 2.0.0. The peer
-  range stays `>=1.1.0`, because every symbol this package takes from spel-ts is a type,
-  the consumed surface is unchanged between 1.2.2 and 2.0.0, and there is no runtime
-  import of it at all.
+  range stayed `>=1.1.0` in this release; the package was later given a runtime
+  dependency on `@agentix-e/spel-ts` (see Unreleased) because the validation
+  pipeline imports its tokenizer.
 - **A compound rule is refused rather than truncated.** A sentence joining
   conditions is decomposed; if any clause cannot be converted, the request fails
   with `UnconvertibleClauseError` naming that clause. Previously
