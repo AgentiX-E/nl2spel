@@ -51,6 +51,13 @@ restricted `EvaluationContext`.
    `StandardEvaluationContext` exposes the full SpEL language and must **never**
    be used with an expression from an untrusted source. That guidance applies
    here without qualification.
+
+   `SimpleEvaluationContext` has had bypass fixes of its own — see
+   CVE-2026-59430 (implicit conversion), CVE-2026-59283 (expression compilation)
+   and CVE-2026-59431 below. Stay on a patched Spring release, do not register a
+   `DefaultConversionService` or its default converters on the builder (register
+   only the converters your rules need, via `withConverter`), and do not enable
+   the SpEL compiler for expressions that untrusted input can influence.
 4. **Keep the reachable object graph closed.** Read-only data binding only
    prevents *assignment*. A public no-argument method returning a value is
    indistinguishable from a property getter to SpEL, so a type that exposes a
@@ -72,9 +79,10 @@ restricted `EvaluationContext`.
    unless you explicitly support them.
 7. **Never concatenate a generated expression into a template.** Do not
    interpolate the result into a larger SpEL expression, a `#{...}` template, a
-   property placeholder or a configuration file. Compose the result with other
-   conditions in code (evaluate separate expressions and combine the booleans),
-   not by string joining.
+   property placeholder or a configuration file — Spring's own positional
+   placeholder handling has turned ordinary query arguments into evaluated SpEL
+   (CVE-2026-123886). Compose the result with other conditions in code (evaluate
+   separate expressions and combine the booleans), not by string joining.
 8. **Do not reuse a parsed `Expression` across contexts with different security
    settings.** Parse for the context you will evaluate in; Spring's documentation
    explicitly does not support evaluating one parsed expression first against a
@@ -95,13 +103,23 @@ Spring publishes these on its security advisory pages. Consult each advisory for
 affected versions, fixed versions and its own mitigation; this page only
 cross-links the identifiers and does not restate their details.
 
+Core SpEL evaluation and `SimpleEvaluationContext`:
+
 - [CVE-2024-38808](https://spring.io/security/cve-2024-38808)
-- [CVE-2025-41243](https://spring.io/security/cve-2025-41243)
-- [CVE-2025-41253](https://spring.io/security/cve-2025-41253)
 - [CVE-2026-41850](https://spring.io/security/cve-2026-41850)
 - [CVE-2026-41851](https://spring.io/security/cve-2026-41851)
 - [CVE-2026-41852](https://spring.io/security/cve-2026-41852)
+- [CVE-2026-59283](https://spring.io/security/cve-2026-59283)
+- [CVE-2026-59430](https://spring.io/security/cve-2026-59430)
 - [CVE-2026-59431](https://spring.io/security/cve-2026-59431)
+
+Framework features that evaluate SpEL in a broader context — relevant to the
+"no concatenation, no untrusted placeholder" rules above:
+
+- [CVE-2025-41243](https://spring.io/security/cve-2025-41243)
+- [CVE-2025-41253](https://spring.io/security/cve-2025-41253)
+- [CVE-2026-59273](https://spring.io/security/cve-2026-59273) (Spring Security)
+- [CVE-2026-123886](https://spring.io/security/cve-2026-123886) (Spring Data Elasticsearch)
 
 The Spring Framework reference section on
 [evaluation](https://docs.spring.io/spring-framework/reference/core/expressions/evaluation.html)
