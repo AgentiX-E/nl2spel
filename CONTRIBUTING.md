@@ -19,7 +19,7 @@ pnpm build
 # Run all tests
 pnpm test
 
-# Type check
+# Type check (tsc --noEmit in every package)
 pnpm lint
 
 # Format code
@@ -56,14 +56,14 @@ refactor: extract ValidationPipeline to separate module
 pnpm install
 
 # Automatically runs before commit:
-# - lint (type check + ESLint)
-# - format:check (format check)
-# - test (run tests, only in packages with changed files)
+# - typecheck (tsc --noEmit in every package)
+# - format:check (Prettier)
+# - test (only in packages with changed files)
 ```
 
 ### CI Requirements
 - Zero warnings, zero errors on CI
-- Single ci.yml workflow (combined lint/test/coverage/benchmark)
+- Single ci.yml workflow (lint/typecheck, test/coverage, benchmark, docs, browser test)
 - Coverage reports auto-published to GitHub Pages
 - TypeDoc API docs auto-published to GitHub Pages
 
@@ -79,9 +79,9 @@ This project uses a pnpm workspace monorepo:
 
 ```
 packages/
-├── nl2spel/            # Core engine (zero external deps)
-├── nl2spel-openai/     # LLM API Provider
-└── nl2spel-webllm/     # Browser-local LLM Provider
+├── nl2spel/            # Core engine (depends only on @agentix-e/spel-ts at runtime)
+├── nl2spel-openai/     # OpenAI-compatible LLM provider
+└── nl2spel-webllm/     # Browser-local LLM provider
 ```
 
 ## Release Process
@@ -90,11 +90,15 @@ packages/
 2. Update version numbers (`packages/*/package.json`)
 3. Submit PR to `master`
 4. Merge after CI passes
-5. Manually trigger `npm-publish` workflow to release
+5. Push a `v*` tag (or run the `Release` workflow via `workflow_dispatch`) to publish through npm Trusted Publishing
 
 ## Internal Documentation
 
-Non-user-facing internal agent documentation (e.g., `RULE_VERIFICATION.md`, `AUDIT_REPORT.md`) is gitignored by default and must not be committed to the repository.
+Non-user-facing documentation — product positioning, competitive analysis, iteration plans,
+audit reports and progress reports — lives in the companion repository
+[`AgentiX-E/nl2spel-docs`](https://github.com/AgentiX-E/nl2spel-docs). This repository keeps only
+external design documentation: `README.md`, `docs/architecture.md`, `docs/user-guide.md`, the
+per-package READMEs and `CHANGELOG.md`.
 
 ## License
 

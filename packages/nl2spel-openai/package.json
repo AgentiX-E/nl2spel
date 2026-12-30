@@ -26,8 +26,8 @@
   },
   "devDependencies": {
     "@agentix-e/nl2spel": "workspace:*",
-    "typescript": "^5.7.3",
-    "vitest": "^4.1.11"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   },
   "keywords": ["spel", "openai", "llm", "nlp", "expression-language", "agentix"],
   "license": "MIT",

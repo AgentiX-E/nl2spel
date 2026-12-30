@@ -13,15 +13,16 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
-    "@types/node": "^26.5.1",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^4.1.12",
     "husky": "^9.1.7",
-    "playwright": "^1.63.0",
-    "prettier": "^3.9.6",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "typedoc": "^0.28.20",
-    "typescript": "^5.7.3",
-    "vitest": "^4.1.11"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=18.0.0",
@@ -29,7 +30,11 @@
   },
   "pnpm": {
     "overrides": {
-      "esbuild": "^0.28.1"
+      "esbuild": "^0.28.1",
+      "minimatch": ">=11.0.8"
+    },
+    "patchedDependencies": {
+      "typedoc@0.28.20": "patches/typedoc@0.28.20.patch"
     }
   }
 }

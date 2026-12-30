@@ -23,11 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'pnpm'
@@ -53,11 +53,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'pnpm'
@@ -93,7 +93,7 @@ jobs:
 
       - name: Upload coverage artifact (for Pages)
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: |
@@ -111,11 +111,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'pnpm'
@@ -129,7 +129,7 @@ jobs:
         run: node packages/nl2spel/benchmark.mjs > benchmark-results.txt
 
       - name: Upload benchmark artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark-results
           path: benchmark-results.txt
@@ -145,11 +145,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'pnpm'
@@ -162,8 +162,11 @@ jobs:
       - name: Generate TypeDoc API documentation
         run: |
           mkdir -p api-docs
-          for pkg in packages/nl2spel packages/nl2spel-openai packages/nl2spel-webllm; do
-            npx typedoc --out api-docs/$(basename $pkg) --entryPoints $pkg/src/index.ts --tsconfig $pkg/tsconfig.json 2>/dev/null || echo "TypeDoc generation for $(basename $pkg) skipped"
+          # TypeDoc reads `rootDir` relative to the tsconfig that declares it, so each
+          # package is documented from its own directory. A generation failure fails the
+          # job - there is no silent fallback to an empty API directory.
+          for pkg in nl2spel nl2spel-openai nl2spel-webllm; do
+            (cd "packages/$pkg" && pnpm exec typedoc --out "../../api-docs/$pkg" --entryPoints src/index.ts --tsconfig tsconfig.json)
           done
           # Create index page
           cat > api-docs/index.html << 'APIDOCEOF'
@@ -190,7 +193,7 @@ jobs:
           APIDOCEOF
 
       - name: Upload API docs artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-docs
           path: api-docs/
@@ -206,11 +209,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: 'pnpm'
@@ -247,7 +250,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Download all artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
 
       - name: Prepare pages structure
         run: |
@@ -470,7 +473,7 @@ jobs:
             <meta name="keywords" content="NL2SpEL, natural language to SpEL, SpEL generation, LLM, DeepSeek, OpenAI, WebLLM, pattern matching, expression generation, TypeScript">
             <!-- Open Graph -->
             <meta property="og:title" content="NL2SpEL — Natural Language → SpEL Expression Generation Engine">
-            <meta property="og:description" content="Convert natural language (Chinese & English) into valid SpEL expressions. Four-layer hybrid engine: Pattern Matching + Semantic Templates + LLM API + WebLLM. 655+ tests, zero external deps (core).">
+            <meta property="og:description" content="Convert natural language (Chinese & English) into valid SpEL expressions. Four-layer hybrid engine: Pattern Matching + Semantic Templates + LLM API + WebLLM, with five-stage validation and 980+ tests.">
             <meta property="og:type" content="website">
             <meta property="og:url" content="https://agentix-e.github.io/nl2spel/">
             <meta property="og:site_name" content="AgentiX-E">
@@ -527,7 +530,7 @@ jobs:
               </div>
               <div class="card">
                 <h2>📊 Coverage Report</h2>
-                <p>Per-package code coverage reports with line-by-line analysis. Target: ≥95% statements.</p>
+                <p>Per-package code coverage reports with line-by-line analysis. Target: ≥95% on statements, branches, functions and lines.</p>
                 <a href="coverage/">View Coverage →</a>
               </div>
               <div class="card">
@@ -548,7 +551,7 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: public
 
