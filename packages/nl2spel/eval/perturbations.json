@@ -1,0 +1,146 @@
+[
+  {
+    "id": "p-ws-1",
+    "sourceId": "cmp-gt-cn",
+    "kind": "whitespace",
+    "input": "  订单金额   大于   1000  "
+  },
+  {
+    "id": "p-ws-2",
+    "sourceId": "range-cn",
+    "kind": "whitespace",
+    "input": "年龄 在 18 到 60 之间"
+  },
+  {
+    "id": "p-ws-3",
+    "sourceId": "logic-and",
+    "kind": "whitespace",
+    "input": "金额大于100 且 金额小于5000"
+  },
+  {
+    "id": "p-punct-1",
+    "sourceId": "cmp-gt-cn",
+    "kind": "punctuation",
+    "input": "订单金额大于1000。"
+  },
+  {
+    "id": "p-punct-2",
+    "sourceId": "cmp-gt-cn",
+    "kind": "punctuation",
+    "input": "订单金额大于1000？"
+  },
+  {
+    "id": "p-punct-3",
+    "sourceId": "logic-comma",
+    "kind": "punctuation",
+    "input": "金额大于1000；订单状态是已发货"
+  },
+  {
+    "id": "p-punct-4",
+    "sourceId": "range-cn",
+    "kind": "punctuation",
+    "input": "年龄在18到60之间！"
+  },
+  {
+    "id": "p-syn-1",
+    "sourceId": "cmp-gt-cn",
+    "kind": "synonyms",
+    "input": "订单金额超过1000"
+  },
+  {
+    "id": "p-syn-2",
+    "sourceId": "cmp-gt-cn",
+    "kind": "synonyms",
+    "input": "订单金额高于1000"
+  },
+  {
+    "id": "p-syn-3",
+    "sourceId": "cmp-ge-cn",
+    "kind": "synonyms",
+    "input": "金额不低于100"
+  },
+  {
+    "id": "p-syn-4",
+    "sourceId": "cmp-le-cn",
+    "kind": "synonyms",
+    "input": "金额不大于500"
+  },
+  {
+    "id": "p-syn-5",
+    "sourceId": "range-cn",
+    "kind": "synonyms",
+    "input": "年龄介于18和60之间"
+  },
+  {
+    "id": "p-syn-6",
+    "sourceId": "logic-and",
+    "kind": "synonyms",
+    "input": "金额大于100同时金额小于5000"
+  },
+  {
+    "id": "p-syn-7",
+    "sourceId": "logic-and",
+    "kind": "synonyms",
+    "input": "金额大于100而且金额小于5000"
+  },
+  {
+    "id": "p-wo-1",
+    "sourceId": "cmp-postfix",
+    "kind": "word-order",
+    "input": "金额大于1000"
+  },
+  {
+    "id": "p-wo-2",
+    "sourceId": "cmp-ge-cn",
+    "kind": "word-order",
+    "input": "不小于100的金额"
+  },
+  {
+    "id": "p-mix-1",
+    "sourceId": "cmp-ge-cn",
+    "kind": "mixed-language",
+    "input": "amount不小于100"
+  },
+  {
+    "id": "p-mix-2",
+    "sourceId": "logic-and",
+    "kind": "mixed-language",
+    "input": "金额大于100 and 金额小于5000"
+  },
+  {
+    "id": "p-mix-3",
+    "sourceId": "range-cn",
+    "kind": "mixed-language",
+    "input": "age在18到60之间"
+  },
+  {
+    "id": "p-particle-1",
+    "sourceId": "cmp-gt-cn",
+    "kind": "particles",
+    "input": "订单金额大于1000吗"
+  },
+  {
+    "id": "p-particle-2",
+    "sourceId": "cmp-eq-status",
+    "kind": "particles",
+    "input": "订单状态是已发货呢"
+  },
+  {
+    "id": "p-particle-3",
+    "sourceId": "bool-true",
+    "kind": "particles",
+    "input": "开关是true吗"
+  },
+  {
+    "id": "p-particle-4",
+    "sourceId": "coll-empty",
+    "kind": "particles",
+    "input": "订单列表为空吗"
+  },
+  {
+    "id": "p-particle-5",
+    "sourceId": "q-eq-weis",
+    "kind": "particles",
+    "input": "订单状态是否为已发货吗"
+  }
+]

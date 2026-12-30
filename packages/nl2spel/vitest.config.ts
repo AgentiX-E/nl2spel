@@ -17,6 +17,9 @@ export default defineConfig({
         'src/index.ts',
         'src/provider/llm-provider.ts',
         'src/pattern/pattern-definition.ts',
+        // Harness types and process entry point (no runtime logic to measure)
+        'src/eval/types.ts',
+        'src/eval/main.ts',
       ],
       thresholds: {
         statements: 95,

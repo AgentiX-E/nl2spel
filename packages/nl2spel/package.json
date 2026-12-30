@@ -22,7 +22,9 @@
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "eval": "tsup src/eval/main.ts --format esm --out-dir .eval-dist --clean --silent && node .eval-dist/main.js eval/corpus.json eval/perturbations.json --baseline eval/baseline.json",
+    "eval:update": "tsup src/eval/main.ts --format esm --out-dir .eval-dist --clean --silent && node .eval-dist/main.js eval/corpus.json eval/perturbations.json --write-baseline eval/baseline.json"
   },
   "dependencies": {
     "@agentix-e/spel-ts": "^2.0.2"

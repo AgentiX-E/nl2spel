@@ -1,0 +1,1602 @@
+[
+  {
+    "id": "cmp-gt-cn",
+    "category": "comparison",
+    "input": "订单金额大于1000",
+    "expected": "#订单金额 > 1000",
+    "fixtures": [
+      {
+        "variables": {
+          "订单金额": 1500
+        }
+      },
+      {
+        "variables": {
+          "订单金额": 1000
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-ge-cn",
+    "category": "comparison",
+    "input": "金额不小于100",
+    "expected": "#amount >= 100",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 100
+        }
+      },
+      {
+        "variables": {
+          "amount": 99
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-le-cn",
+    "category": "comparison",
+    "input": "金额不超过500",
+    "expected": "#amount <= 500",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 500
+        }
+      },
+      {
+        "variables": {
+          "amount": 501
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-lt-cn",
+    "category": "comparison",
+    "input": "金额小于500",
+    "expected": "#amount < 500",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 499
+        }
+      },
+      {
+        "variables": {
+          "amount": 500
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-gt-en",
+    "category": "comparison",
+    "input": "amount > 500",
+    "expected": "#amount > 500",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 501
+        }
+      },
+      {
+        "variables": {
+          "amount": 500
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-lt-en",
+    "category": "comparison",
+    "input": "amount less than 100",
+    "expected": "#amount < 100",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 99
+        }
+      },
+      {
+        "variables": {
+          "amount": 100
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-eq-number",
+    "category": "comparison",
+    "input": "数量等于5",
+    "expected": "#count == 5",
+    "fixtures": [
+      {
+        "variables": {
+          "count": 5
+        }
+      },
+      {
+        "variables": {
+          "count": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-eq-wei",
+    "category": "comparison",
+    "input": "数量为5",
+    "expected": "#count == 5",
+    "fixtures": [
+      {
+        "variables": {
+          "count": 5
+        }
+      },
+      {
+        "variables": {
+          "count": 6
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-eq-status",
+    "category": "comparison",
+    "input": "订单状态是已发货",
+    "expected": "#订单状态 == '已发货'",
+    "fixtures": [
+      {
+        "variables": {
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "订单状态": "待发货"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-ne-status",
+    "category": "comparison",
+    "input": "订单状态不是已取消",
+    "expected": "#订单状态 != '已取消'",
+    "fixtures": [
+      {
+        "variables": {
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "订单状态": "已取消"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-thousands",
+    "category": "comparison",
+    "input": "金额大于1,000",
+    "expected": "#amount > 1000",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 1001
+        }
+      },
+      {
+        "variables": {
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-cn-numeral",
+    "category": "comparison",
+    "input": "金额大于一千",
+    "expected": "#amount > 1000",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 1001
+        }
+      },
+      {
+        "variables": {
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-postfix",
+    "category": "comparison",
+    "input": "大于1000的金额",
+    "expected": "#amount > 1000",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 1001
+        }
+      },
+      {
+        "variables": {
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  {
+    "id": "cmp-postfix-ge",
+    "category": "comparison",
+    "input": "不低于100的金额",
+    "expected": "#amount >= 100",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 100
+        }
+      },
+      {
+        "variables": {
+          "amount": 99
+        }
+      }
+    ]
+  },
+  {
+    "id": "range-cn",
+    "category": "range",
+    "input": "年龄在18到60之间",
+    "expected": "#age between {18, 60}",
+    "fixtures": [
+      {
+        "variables": {
+          "age": 30
+        }
+      },
+      {
+        "variables": {
+          "age": 17
+        }
+      },
+      {
+        "variables": {
+          "age": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "range-en",
+    "category": "range",
+    "input": "amount between 100 and 500",
+    "expected": "#amount between {100, 500}",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 250
+        }
+      },
+      {
+        "variables": {
+          "amount": 100
+        }
+      },
+      {
+        "variables": {
+          "amount": 501
+        }
+      }
+    ]
+  },
+  {
+    "id": "range-cn-jieyu",
+    "category": "range",
+    "input": "年龄介于18和60之间",
+    "expected": "#age between {18, 60}",
+    "fixtures": [
+      {
+        "variables": {
+          "age": 30
+        }
+      },
+      {
+        "variables": {
+          "age": 61
+        }
+      }
+    ]
+  },
+  {
+    "id": "range-cn-numeral",
+    "category": "range",
+    "input": "年龄在十八到六十之间",
+    "expected": "#age between {18, 60}",
+    "fixtures": [
+      {
+        "variables": {
+          "age": 18
+        }
+      },
+      {
+        "variables": {
+          "age": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "range-cn-he",
+    "category": "range",
+    "input": "年龄在18和60之间",
+    "expected": "#age between {18, 60}",
+    "fixtures": [
+      {
+        "variables": {
+          "age": 30
+        }
+      },
+      {
+        "variables": {
+          "age": 61
+        }
+      }
+    ]
+  },
+  {
+    "id": "range-question",
+    "category": "range",
+    "input": "年龄是否在18到60之间",
+    "expected": "#age between {18, 60}",
+    "fixtures": [
+      {
+        "variables": {
+          "age": 30
+        }
+      },
+      {
+        "variables": {
+          "age": 70
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-and",
+    "category": "logical-composition",
+    "input": "金额大于100且金额小于5000",
+    "expected": "(#amount > 100) and (#amount < 5000)",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 500
+        }
+      },
+      {
+        "variables": {
+          "amount": 50
+        }
+      },
+      {
+        "variables": {
+          "amount": 6000
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-and-he",
+    "category": "logical-composition",
+    "input": "金额大于100和金额小于5000",
+    "expected": "(#amount > 100) and (#amount < 5000)",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 500
+        }
+      },
+      {
+        "variables": {
+          "amount": 50
+        }
+      },
+      {
+        "variables": {
+          "amount": 6000
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-comma",
+    "category": "logical-composition",
+    "input": "金额大于1000，订单状态是已发货",
+    "expected": "(#amount > 1000) and (#订单状态 == '已发货')",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 1500,
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "amount": 500,
+          "订单状态": "已发货"
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-semicolon",
+    "category": "logical-composition",
+    "input": "金额大于1000；订单状态是已发货",
+    "expected": "(#amount > 1000) and (#订单状态 == '已发货')",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 1500,
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "amount": 1500,
+          "订单状态": "待发货"
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-en-and",
+    "category": "logical-composition",
+    "input": "amount > 100 and status == done",
+    "expected": "(#amount > 100) and (#status == 'done')",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 150,
+          "status": "done"
+        }
+      },
+      {
+        "variables": {
+          "amount": 50,
+          "status": "done"
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-en-or",
+    "category": "logical-composition",
+    "input": "amount > 100 or amount < 10",
+    "expected": "(#amount > 100) or (#amount < 10)",
+    "fixtures": [
+      {
+        "variables": {
+          "amount": 150
+        }
+      },
+      {
+        "variables": {
+          "amount": 5
+        }
+      },
+      {
+        "variables": {
+          "amount": 50
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-bare-or",
+    "category": "logical-composition",
+    "input": "VIP or amount > 1000",
+    "expected": "(VIP) or (amount > 1000)",
+    "fixtures": [
+      {
+        "variables": {
+          "VIP": true,
+          "amount": 500
+        }
+      },
+      {
+        "variables": {
+          "VIP": false,
+          "amount": 1500
+        }
+      },
+      {
+        "variables": {
+          "VIP": false,
+          "amount": 500
+        }
+      }
+    ]
+  },
+  {
+    "id": "logic-precedence",
+    "category": "logical-composition",
+    "input": "a or b and c",
+    "expected": "(a) or ((b) and (c))",
+    "fixtures": [
+      {
+        "variables": {
+          "a": false,
+          "b": true,
+          "c": true
+        }
+      },
+      {
+        "variables": {
+          "a": false,
+          "b": false,
+          "c": true
+        }
+      },
+      {
+        "variables": {
+          "a": true,
+          "b": false,
+          "c": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-contains",
+    "category": "collection-membership",
+    "input": "标签列表中包含VIP",
+    "expected": "#标签列表.contains('VIP')",
+    "fixtures": [
+      {
+        "variables": {
+          "标签列表": [
+            "VIP",
+            "new"
+          ]
+        }
+      },
+      {
+        "variables": {
+          "标签列表": [
+            "new"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-contains-question",
+    "category": "collection-membership",
+    "input": "标签列表是否包含VIP",
+    "expected": "#标签列表.contains('VIP')",
+    "fixtures": [
+      {
+        "variables": {
+          "标签列表": [
+            "VIP"
+          ]
+        }
+      },
+      {
+        "variables": {
+          "标签列表": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-empty",
+    "category": "collection-membership",
+    "input": "订单列表为空",
+    "expected": "#订单列表.isEmpty()",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": []
+        }
+      },
+      {
+        "variables": {
+          "订单列表": [
+            "x"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-not-empty",
+    "category": "collection-membership",
+    "input": "订单列表不为空",
+    "expected": "!#订单列表.isEmpty()",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": [
+            "x"
+          ]
+        }
+      },
+      {
+        "variables": {
+          "订单列表": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-has-data",
+    "category": "collection-membership",
+    "input": "订单列表有数据",
+    "expected": "!#订单列表.isEmpty()",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": [
+            "x"
+          ]
+        }
+      },
+      {
+        "variables": {
+          "订单列表": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-size-gt",
+    "category": "collection-membership",
+    "input": "订单列表数量大于10",
+    "expected": "#订单列表.size() > 10",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ]
+        }
+      },
+      {
+        "variables": {
+          "订单列表": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-size-eq",
+    "category": "collection-membership",
+    "input": "订单列表数量为10",
+    "expected": "#订单列表.size() == 10",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      },
+      {
+        "variables": {
+          "订单列表": [
+            1
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-size-ge",
+    "category": "collection-membership",
+    "input": "订单列表数量不小于10",
+    "expected": "#订单列表.size() >= 10",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        }
+      },
+      {
+        "variables": {
+          "订单列表": [
+            1
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-en-empty",
+    "category": "collection-membership",
+    "input": "items is empty",
+    "expected": "#items.isEmpty()",
+    "fixtures": [
+      {
+        "variables": {
+          "items": []
+        }
+      },
+      {
+        "variables": {
+          "items": [
+            1
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-en-not-empty",
+    "category": "collection-membership",
+    "input": "items is not empty",
+    "expected": "!#items.isEmpty()",
+    "fixtures": [
+      {
+        "variables": {
+          "items": [
+            1
+          ]
+        }
+      },
+      {
+        "variables": {
+          "items": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-en-contains",
+    "category": "collection-membership",
+    "input": "tags contains premium",
+    "expected": "#tags.contains('premium')",
+    "fixtures": [
+      {
+        "variables": {
+          "tags": [
+            "premium"
+          ]
+        }
+      },
+      {
+        "variables": {
+          "tags": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "coll-en-size",
+    "category": "collection-membership",
+    "input": "items size > 5",
+    "expected": "#items.size() > 5",
+    "fixtures": [
+      {
+        "variables": {
+          "items": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      },
+      {
+        "variables": {
+          "items": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-cn-is",
+    "category": "null-empty",
+    "input": "备注为空",
+    "expected": "#remark == null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": null
+        }
+      },
+      {
+        "variables": {
+          "remark": "x"
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-cn-not",
+    "category": "null-empty",
+    "input": "备注不为空",
+    "expected": "#remark != null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": "x"
+        }
+      },
+      {
+        "variables": {
+          "remark": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-en-is",
+    "category": "null-empty",
+    "input": "remark is null",
+    "expected": "#remark == null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": null
+        }
+      },
+      {
+        "variables": {
+          "remark": "x"
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-en-not",
+    "category": "null-empty",
+    "input": "remark is not null",
+    "expected": "#remark != null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": "x"
+        }
+      },
+      {
+        "variables": {
+          "remark": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-en-empty",
+    "category": "null-empty",
+    "input": "remark is empty",
+    "expected": "#remark == null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": null
+        }
+      },
+      {
+        "variables": {
+          "remark": "x"
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-question",
+    "category": "null-empty",
+    "input": "备注是否为空",
+    "expected": "#remark == null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": null
+        }
+      },
+      {
+        "variables": {
+          "remark": "x"
+        }
+      }
+    ]
+  },
+  {
+    "id": "null-question-not",
+    "category": "null-empty",
+    "input": "备注不为空吗",
+    "expected": "#remark != null",
+    "fixtures": [
+      {
+        "variables": {
+          "remark": "x"
+        }
+      },
+      {
+        "variables": {
+          "remark": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "bool-field",
+    "category": "boolean",
+    "input": "是否已支付",
+    "expected": "#已支付",
+    "fixtures": [
+      {
+        "variables": {
+          "已支付": true
+        }
+      },
+      {
+        "variables": {
+          "已支付": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "bool-true",
+    "category": "boolean",
+    "input": "开关是true",
+    "expected": "#开关 == true",
+    "fixtures": [
+      {
+        "variables": {
+          "开关": true
+        }
+      },
+      {
+        "variables": {
+          "开关": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "bool-false",
+    "category": "boolean",
+    "input": "开关是false",
+    "expected": "#开关 == false",
+    "fixtures": [
+      {
+        "variables": {
+          "开关": false
+        }
+      },
+      {
+        "variables": {
+          "开关": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "bool-not-true",
+    "category": "boolean",
+    "input": "开关不是true",
+    "expected": "#开关 == false",
+    "fixtures": [
+      {
+        "variables": {
+          "开关": false
+        }
+      },
+      {
+        "variables": {
+          "开关": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "bool-not-false",
+    "category": "boolean",
+    "input": "开关不是false",
+    "expected": "#开关 == true",
+    "fixtures": [
+      {
+        "variables": {
+          "开关": true
+        }
+      },
+      {
+        "variables": {
+          "开关": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "bool-item",
+    "category": "boolean",
+    "input": "item为true",
+    "expected": "#item == true",
+    "fixtures": [
+      {
+        "variables": {
+          "item": true
+        }
+      },
+      {
+        "variables": {
+          "item": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-starts",
+    "category": "method-invocation",
+    "input": "订单号以ORD开头",
+    "expected": "#订单号.startsWith('ORD')",
+    "fixtures": [
+      {
+        "variables": {
+          "订单号": "ORD-1"
+        }
+      },
+      {
+        "variables": {
+          "订单号": "ABC-1"
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-ends",
+    "category": "method-invocation",
+    "input": "文件名以.pdf结尾",
+    "expected": "#name.endsWith('.pdf')",
+    "fixtures": [
+      {
+        "variables": {
+          "name": "a.pdf"
+        }
+      },
+      {
+        "variables": {
+          "name": "a.txt"
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-starts-question",
+    "category": "method-invocation",
+    "input": "订单号以ORD开头吗",
+    "expected": "#订单号.startsWith('ORD')",
+    "fixtures": [
+      {
+        "variables": {
+          "订单号": "ORD-2"
+        }
+      },
+      {
+        "variables": {
+          "订单号": "X"
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-contains-question",
+    "category": "method-invocation",
+    "input": "标签包含VIP吗",
+    "expected": "#tags.contains('VIP')",
+    "fixtures": [
+      {
+        "variables": {
+          "tags": [
+            "VIP"
+          ]
+        }
+      },
+      {
+        "variables": {
+          "tags": []
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-regex-cn",
+    "category": "method-invocation",
+    "input": "手机号匹配正则",
+    "expected": "#手机号 matches '正则'",
+    "fixtures": [
+      {
+        "variables": {
+          "手机号": "正则"
+        }
+      },
+      {
+        "variables": {
+          "手机号": "abc"
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-starts-en",
+    "category": "method-invocation",
+    "input": "orderNo startsWith ORD",
+    "expected": "#orderNo.startsWith('ORD')",
+    "fixtures": [
+      {
+        "variables": {
+          "orderNo": "ORD-9"
+        }
+      },
+      {
+        "variables": {
+          "orderNo": "X"
+        }
+      }
+    ]
+  },
+  {
+    "id": "method-regex-en",
+    "category": "method-invocation",
+    "input": "phone matches ^1[3-9]\\d{9}$",
+    "expected": "#phone matches '^1[3-9]\\d{9}$'",
+    "fixtures": [
+      {
+        "variables": {
+          "phone": "13800138000"
+        }
+      },
+      {
+        "variables": {
+          "phone": "12345"
+        }
+      }
+    ]
+  },
+  {
+    "id": "type-cn-suffix",
+    "category": "type-reference",
+    "input": "账号是否是Admin类型",
+    "expected": "#账号 instanceof T(Admin)"
+  },
+  {
+    "id": "type-cn-weisuffix",
+    "category": "type-reference",
+    "input": "账号是否为Admin类型",
+    "expected": "#账号 instanceof T(Admin)"
+  },
+  {
+    "id": "type-cn-bare",
+    "category": "type-reference",
+    "input": "订单是否是Admin",
+    "expected": "#订单 instanceof T(Admin)"
+  },
+  {
+    "id": "type-en",
+    "category": "type-reference",
+    "input": "account is Admin",
+    "expected": "#account instanceof T(Admin)"
+  },
+  {
+    "id": "type-en-string",
+    "category": "type-reference",
+    "input": "obj is String",
+    "expected": "#obj instanceof T(String)"
+  },
+  {
+    "id": "bean-elvis-cn",
+    "category": "bean-variable",
+    "input": "用户名或者匿名用户",
+    "expected": "#name ?: '匿名用户'",
+    "fixtures": [
+      {
+        "variables": {
+          "name": null
+        }
+      },
+      {
+        "variables": {
+          "name": "alice"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bean-elvis-cn-default",
+    "category": "bean-variable",
+    "input": "用户名 默认 匿名用户",
+    "expected": "#name ?: '匿名用户'",
+    "fixtures": [
+      {
+        "variables": {
+          "name": null
+        }
+      },
+      {
+        "variables": {
+          "name": "alice"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bean-elvis-en",
+    "category": "bean-variable",
+    "input": "name or default Guest",
+    "expected": "#name ?: 'Guest'",
+    "fixtures": [
+      {
+        "variables": {
+          "name": null
+        }
+      },
+      {
+        "variables": {
+          "name": "bob"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bean-elvis-en-default",
+    "category": "bean-variable",
+    "input": "name default to Guest",
+    "expected": "#name ?: 'Guest'",
+    "fixtures": [
+      {
+        "variables": {
+          "name": null
+        }
+      },
+      {
+        "variables": {
+          "name": "bob"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bean-role-cn",
+    "category": "bean-variable",
+    "input": "用户是管理员",
+    "expected": "hasRole('管理员')",
+    "fixtures": [
+      {
+        "roles": [
+          "管理员"
+        ]
+      },
+      {
+        "roles": []
+      }
+    ]
+  },
+  {
+    "id": "bean-role-cn-question",
+    "category": "bean-variable",
+    "input": "当前用户是否有管理员权限",
+    "expected": "hasRole('管理员')",
+    "fixtures": [
+      {
+        "roles": [
+          "管理员"
+        ]
+      },
+      {
+        "roles": []
+      }
+    ]
+  },
+  {
+    "id": "bean-role-en",
+    "category": "bean-variable",
+    "input": "user has admin role",
+    "expected": "hasRole('admin')",
+    "fixtures": [
+      {
+        "roles": [
+          "admin"
+        ]
+      },
+      {
+        "roles": []
+      }
+    ]
+  },
+  {
+    "id": "bean-perm-cn",
+    "category": "bean-variable",
+    "input": "用户可以删除订单",
+    "expected": "hasPermission('删除订单')",
+    "fixtures": [
+      {
+        "permissions": [
+          "删除订单"
+        ]
+      },
+      {
+        "permissions": []
+      }
+    ]
+  },
+  {
+    "id": "bean-perm-en",
+    "category": "bean-variable",
+    "input": "user can delete",
+    "expected": "hasPermission('delete')",
+    "fixtures": [
+      {
+        "permissions": [
+          "delete"
+        ]
+      },
+      {
+        "permissions": []
+      }
+    ]
+  },
+  {
+    "id": "q-property",
+    "category": "question-form",
+    "input": "订单是否已支付",
+    "expected": "#订单.已支付",
+    "fixtures": [
+      {
+        "variables": {
+          "订单": {
+            "已支付": true
+          }
+        }
+      },
+      {
+        "variables": {
+          "订单": {
+            "已支付": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "q-eq-weis",
+    "category": "question-form",
+    "input": "订单状态是否为已发货",
+    "expected": "#订单状态 == '已发货'",
+    "fixtures": [
+      {
+        "variables": {
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "订单状态": "已取消"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q-eq-dengyu",
+    "category": "question-form",
+    "input": "订单状态是否等于已发货",
+    "expected": "#订单状态 == '已发货'",
+    "fixtures": [
+      {
+        "variables": {
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "订单状态": "已取消"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q-particle",
+    "category": "question-form",
+    "input": "订单状态是已发货吗",
+    "expected": "#订单状态 == '已发货'",
+    "fixtures": [
+      {
+        "variables": {
+          "订单状态": "已发货"
+        }
+      },
+      {
+        "variables": {
+          "订单状态": "已取消"
+        }
+      }
+    ]
+  },
+  {
+    "id": "q-coll-empty",
+    "category": "question-form",
+    "input": "订单列表是否为空",
+    "expected": "#订单列表.isEmpty()",
+    "fixtures": [
+      {
+        "variables": {
+          "订单列表": []
+        }
+      },
+      {
+        "variables": {
+          "订单列表": [
+            "x"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "q-range",
+    "category": "question-form",
+    "input": "年龄是否在18到60之间",
+    "expected": "#age between {18, 60}",
+    "fixtures": [
+      {
+        "variables": {
+          "age": 30
+        }
+      },
+      {
+        "variables": {
+          "age": 61
+        }
+      }
+    ]
+  },
+  {
+    "id": "amb-missing-field",
+    "category": "ambiguous",
+    "input": "大于1000",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "amb-missing-value",
+    "category": "ambiguous",
+    "input": "金额大于",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "amb-field-only",
+    "category": "ambiguous",
+    "input": "订单金额",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "amb-incomplete",
+    "category": "ambiguous",
+    "input": "订单状态是",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "amb-en-question",
+    "category": "ambiguous",
+    "input": "is order paid",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "amb-empty",
+    "category": "ambiguous",
+    "input": "",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "amb-parenthesised-logic",
+    "category": "ambiguous",
+    "input": "!(a and b)",
+    "expectRefusal": true,
+    "refusalType": "offline-unmatched"
+  },
+  {
+    "id": "unc-weather",
+    "category": "unconvertible",
+    "input": "金额大于1000且今天天气不错",
+    "expectRefusal": true,
+    "refusalType": "unconvertible-clause"
+  },
+  {
+    "id": "unc-trailing",
+    "category": "unconvertible",
+    "input": "金额大于1000且",
+    "expectRefusal": true,
+    "refusalType": "unconvertible-clause"
+  },
+  {
+    "id": "unc-leading",
+    "category": "unconvertible",
+    "input": "且金额大于1000",
+    "expectRefusal": true,
+    "refusalType": "unconvertible-clause"
+  },
+  {
+    "id": "unc-or-trailing",
+    "category": "unconvertible",
+    "input": "金额大于1000或",
+    "expectRefusal": true,
+    "refusalType": "unconvertible-clause"
+  },
+  {
+    "id": "unc-chain-trailing",
+    "category": "unconvertible",
+    "input": "金额大于1000且金额小于5000且",
+    "expectRefusal": true,
+    "refusalType": "unconvertible-clause"
+  },
+  {
+    "id": "unc-contains-weather",
+    "category": "unconvertible",
+    "input": "标签列表中包含VIP且今天天气不错",
+    "expectRefusal": true,
+    "refusalType": "unconvertible-clause"
+  }
+]

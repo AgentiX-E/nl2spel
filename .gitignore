@@ -5,6 +5,9 @@ dist/
 results.json
 coverage/
 
+# Evaluation harness bundle
+.eval-dist/
+
 # Internal non-user-facing agent documents (must never be committed)
 RULE_VERIFICATION.md
 AUDIT_REPORT.md
