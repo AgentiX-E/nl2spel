@@ -17,7 +17,7 @@
 
 **NL2SpEL** converts natural-language input (Chinese or English) into Spring Expression Language (SpEL) expressions. It uses a **four-layer hybrid engine** that cascades through:
 
-1. **Layer 0 — Pattern matching**: 63 bilingual patterns, average match latency bounded by the ≤ 1 ms benchmark SLO.
+1. **Layer 0 — Pattern matching**: 69 bilingual patterns, average match latency bounded by the ≤ 1 ms benchmark SLO.
 2. **Layer 1 — Semantic templates**: 15 intent types, offline, used when no pattern matches.
 3. **Layer 2 — LLM API**: 7 preset OpenAI-compatible providers plus custom endpoints.
 4. **Layer 3 — WebLLM**: optional browser-local inference via `@mlc-ai/web-llm`.
@@ -50,7 +50,7 @@ The engine returns the first layer that produces a validated expression. It neve
               ┌─────────────▼─┐  ┌──▼───┐  ┌▼──────────┐
               │  Layer 0      │  │Layer1│  │  Layer 2  │
               │  Pattern Match │  │ Templ│  │  LLM API  │
-              │  (63 patterns) │  │ (15  │  │  (7 preset│
+              │  (69 patterns) │  │ (15  │  │  (7 preset│
               │                │  │intents│ │  + custom)│
               └────────────────┘  └──────┘  └───────────┘
                                                     │
@@ -68,7 +68,7 @@ GBNF grammars are generated for engines that accept llama.cpp grammar constraint
 
 | Package | Description | Tests | Runtime dependencies |
 |---|---|---|---|
-| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 980 | `@agentix-e/spel-ts` ^2.0.2 |
+| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1164 | `@agentix-e/spel-ts` ^2.0.2 |
 | [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 62 (+16 optional live integration tests) | peer `@agentix-e/nl2spel` |
 | [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 79 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
 
@@ -180,18 +180,35 @@ missed:
 
 | Gate | Current status |
 |---|---|
-| `@agentix-e/nl2spel` tests | 980 passing |
+| `@agentix-e/nl2spel` tests | 1164 passing |
 | `@agentix-e/nl2spel-webllm` tests | 79 passing |
 | `@agentix-e/nl2spel-openai` tests | 62 passing, 16 optional live-API tests skipped without `DEEPSEEK_API_KEY` |
-| Coverage thresholds (statements / branches / functions / lines) | ≥ 95% in every package and dimension |
+| Coverage thresholds (statements / branches / functions / lines) | ≥ 95% in every package, every source file and every dimension |
+| Offline evaluation harness | 93 corpus cases + 24 perturbation cases, 100% exact/semantic/refusal/selective accuracy, no regressions against the committed baseline |
 | Dependency audit | `pnpm audit` reports no known vulnerabilities |
 
-Coverage and test counts are enforced by `pnpm -r run test --coverage` and reproduced by the CI workflow. There is no published third-party accuracy benchmark for this project; routing quality is verified with the contract tests and the end-to-end corpus in the test suite.
+Coverage and test counts are enforced by `pnpm -r run test --coverage` and reproduced by the CI workflow. There is no published third-party accuracy benchmark for this project; routing quality is verified with the contract tests, the end-to-end corpus and the offline evaluation harness.
+
+### Offline Evaluation Harness
+
+`packages/nl2spel/eval/` contains a versioned fixture corpus (93 cases across 12
+categories), 24 controlled perturbations (whitespace, punctuation, synonyms, word
+order, mixed language, particles) and a committed metric baseline. The runner
+evaluates every case against the real offline engine, checks semantic equivalence
+with `@agentix-e/spel-ts` when fixtures are supplied, and fails when any metric in
+the baseline regresses:
+
+```bash
+pnpm --filter @agentix-e/nl2spel run eval          # gate against eval/baseline.json
+pnpm --filter @agentix-e/nl2spel run eval:update   # rewrite the baseline after review
+```
+
+CI runs `run eval` on every push, so a rule regression cannot land silently.
 
 ## FAQ
 
 ### What SpEL features can NL2SpEL generate?
-NL2SpEL generates expressions covering comparisons, logical operators, null checks, ranges, strings, collections, selection/projection, method invocation, permissions and type references. Simple patterns (63 bilingual) are matched offline; compound sentences are decomposed clause by clause; remaining sentences go to the template layer and then to the LLM layer (or are refused in offline mode).
+NL2SpEL generates expressions covering comparisons, logical operators, null checks, ranges, strings, collections, selection/projection, method invocation, permissions and type references. Simple patterns (69 bilingual) are matched offline; compound sentences are decomposed clause by clause; remaining sentences go to the template layer and then to the LLM layer (or are refused in offline mode).
 
 ### Do I need an API key?
 No — for Layers 0–1 (pattern matching and semantic templates). API keys are only needed for Layer 2 (LLM API providers like DeepSeek, OpenAI) and Layer 3 (WebLLM runs locally with WebGPU). Keys are read from the environment; they are never part of this repository.
@@ -210,6 +227,7 @@ pnpm build
 pnpm test
 pnpm lint
 pnpm format:check
+pnpm --filter @agentix-e/nl2spel run eval
 ```
 
 ## License

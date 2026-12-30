@@ -17,7 +17,7 @@ natural language
          │  one clause per condition
          ▼
 ┌──────────────────┐
-│ Layer 0          │  63 bilingual patterns, each a regex plus a template.
+│ Layer 0          │  69 bilingual patterns, each a regex plus a template.
 │ Pattern matching │  Sub-millisecond. No network, no model.
 └────────┬─────────┘
          │  no match
@@ -75,12 +75,23 @@ impossible:
   `UnconvertibleClauseError`, which names the clauses it could not convert.
 - A trailing connector (`金额大于1000且`) leaves an empty clause, which is
   likewise refused rather than dropped.
+- A pattern tagged `and` or `or` already joins raw operands; its result is
+  regrouped from the input so operator precedence is explicit, and if that is
+  impossible the match is discarded in favour of the remaining layers.
 
-The decomposer is conservative about what counts as a connector. `和` is not one —
-it is a range separator in `价格在10和20之间` — and an English `and` directly
-between two numerals belongs to `between 100 and 500`, not to a conjunction.
-Connectors inside string literals (`'A and B'`) or brackets (`(a and b) or c`) are
-not split points.
+The decomposer is conservative about what counts as a connector. `和` is a range
+separator in `价格在10和20之间` and an English `and`, a comma or `和` directly
+between two numerals belongs to `between 100 and 500` or to a thousands separator
+(`1,000`), not to a conjunction. Connectors inside string literals (`'A and B'`)
+or brackets (`(a and b) or c`) are not split points.
+
+Top-level connectors are the Chinese conjunctions (`且`, `并且`, `同时`, `而且`,
+`和`), clause punctuation (`,` / `，` / `;` / `；`), the disjunctions (`或`, `或者`,
+`要么`), and the English `and` / `or`. Clauses are regrouped with `and` binding
+tighter than `or`, matching SpEL grammar, so `a or b and c` becomes
+`(a) or ((b) and (c))` and every operand carries explicit parentheses. A logic
+pattern whose connector is only inside parentheses (`!(a and b)`) has no top-level
+clause structure to regroup; it is refused instead of emitting unbalanced output.
 
 ## Entry points and what each guarantees
 
@@ -170,13 +181,22 @@ caller supplies the evaluator.
 
 ## Testing
 
-Two suites guard the generation layer, and they answer different questions:
+Three layers guard the generation layer, and they answer different questions:
 
 - `builtin-patterns.contract.test.ts` asserts every pattern reproduces its own
   declared `examples` **in isolation**. This is the specification.
 - `nl-to-spel-corpus.test.ts` asserts the expression a caller actually receives
   for a corpus of rules, **end to end**, where pattern priorities and clause
   decomposition decide the outcome.
+- The offline evaluation harness (`packages/nl2spel/eval/`) runs a larger fixture
+  corpus with semantic-equivalence checks against `@agentix-e/spel-ts`, a
+  perturbation suite (whitespace, punctuation, synonyms, word order, mixed
+  language, particles), and a committed baseline that fails the build when any
+  metric regresses. Run it with `pnpm --filter @agentix-e/nl2spel run eval`; update
+  the baseline explicitly with `eval:update`.
 
-Both are needed. A pattern can satisfy its isolated contract and still never be
-reached, because a higher-priority pattern claims the input first.
+All three are needed. A pattern can satisfy its isolated contract and still never
+be reached, because a higher-priority pattern claims the input first; and a suite
+can pass on exact strings while a semantically equivalent rewrite is still correct.
+Coverage is gated at ≥ 95% per dimension for every package and for each source
+file, with the evaluation harness included in the measurement.

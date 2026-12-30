@@ -36,9 +36,16 @@ implementation. `{field}` is your schema's property name; the dictionary in
 | `金额不小于100` | `#amount >= 100` |
 | `订单金额小于500` | `#订单金额 < 500` |
 | `金额不超过500` | `#amount <= 500` |
+| `大于1000的金额` | `#amount > 1000` |
+| `金额大于1,000` | `#amount > 1000` |
+| `金额大于一千` | `#amount > 1000` |
 | `amount > 500` | `#amount > 500` |
 | `amount less than 100` | `#amount < 100` |
 | `price lower than 50` | `#price < 50` |
+
+Comparisons are accepted in a postfix form (`大于1000的金额`), with thousands
+separators (`1,000`), and with Chinese numerals (`一千`, parsed by
+`ChineseNumberParser`).
 
 ### Equality
 
@@ -47,6 +54,9 @@ implementation. `{field}` is your schema's property name; the dictionary in
 | `数量等于5` | `#count == 5` |
 | `订单状态是已发货` | `#订单状态 == '已发货'` |
 | `订单状态不是已取消` | `#订单状态 != '已取消'` |
+| `订单状态是否等于已发货` | `#订单状态 == '已发货'` |
+| `订单状态是否为已发货` | `#订单状态 == '已发货'` |
+| `开关不是true` | `#开关 == false` |
 
 ### Null and emptiness
 
@@ -54,6 +64,8 @@ implementation. `{field}` is your schema's property name; the dictionary in
 |---|---|
 | `备注为空` | `#remark == null` |
 | `备注不为空` | `#remark != null` |
+| `备注是否为空` | `#remark == null` |
+| `备注不为空吗` | `#remark != null` |
 | `remark is null` | `#remark == null` |
 | `remark is not null` | `#remark != null` |
 
@@ -62,6 +74,8 @@ implementation. `{field}` is your schema's property name; the dictionary in
 | You write | You get |
 |---|---|
 | `年龄在18到60之间` | `#age between {18, 60}` |
+| `年龄是否在18到60之间` | `#age between {18, 60}` |
+| `年龄在十八到六十之间` | `#age between {18, 60}` |
 | `amount between 100 and 500` | `#amount between {100, 500}` |
 
 ### Strings and collections
@@ -73,9 +87,16 @@ implementation. `{field}` is your schema's property name; the dictionary in
 | `文件名以.pdf结尾` | `#name.endsWith('.pdf')` |
 | `手机号匹配正则` | `#手机号 matches '正则'` |
 | `标签列表中包含VIP` | `#标签列表.contains('VIP')` |
+| `标签列表是否包含VIP` | `#标签列表.contains('VIP')` |
 | `订单列表为空` | `#订单列表.isEmpty()` |
+| `订单列表是否为空` | `#订单列表.isEmpty()` |
+| `订单列表不为空` | `!#订单列表.isEmpty()` |
 | `订单列表有数据` | `!#订单列表.isEmpty()` |
 | `订单列表数量大于10` | `#订单列表.size() > 10` |
+| `订单列表数量为10` | `#订单列表.size() == 10` |
+| `订单列表数量不小于10` | `#订单列表.size() >= 10` |
+| `items is empty` | `#items.isEmpty()` |
+| `items is not empty` | `!#items.isEmpty()` |
 
 ### Logic, permissions and types
 
@@ -84,10 +105,18 @@ implementation. `{field}` is your schema's property name; the dictionary in
 | `amount > 100 and status == done` | `(#amount > 100) and (#status == 'done')` |
 | `VIP or amount > 1000` | `(VIP) or (amount > 1000)` |
 | `用户是管理员` | `hasRole('管理员')` |
+| `当前用户是否有管理员权限` | `hasRole('管理员')` |
+| `订单是否已支付` | `#订单.已支付` |
 | `是否已支付` | `#已支付` |
+| `订单状态是已发货吗` | `#订单状态 == '已发货'` |
 | `创建日期在2024-01-01之后` | `#创建日期 > T(java.time.LocalDate).parse('2024-01-01')` |
 | `账号是否是Admin类型` | `#账号 instanceof T(Admin)` |
 | `用户名或者匿名用户` | `#name ?: '匿名用户'` |
+
+A leading conditional word (`如果`, `假如`, `假设`, `若`, `当`) is treated as a
+discourse marker and stripped before matching. Sentence-final particles
+(`吗`, `呢`, `吧`, `啊`, `呀`, `嘛`) and trailing punctuation are stripped from
+values, so `订单状态是已发货吗` compares against `'已发货'`.
 
 ## Compound rules
 
@@ -100,10 +129,25 @@ with only its first clause.
 | `金额大于1000且金额小于5000` | `(#amount > 1000) and (#amount < 5000)` |
 | `金额大于1000且金额小于5000且状态等于已发货` | `(#amount > 1000) and (#amount < 5000) and (#status == '已发货')` |
 | `年龄大于18或年龄小于60` | `(#age > 18) or (#age < 60)` |
+| `金额大于100和金额小于5000` | `(#amount > 100) and (#amount < 5000)` |
+| `金额大于1000，订单状态是已发货` | `(#amount > 1000) and (#订单状态 == '已发货')` |
+| `金额大于1000；订单状态是已发货` | `(#amount > 1000) and (#订单状态 == '已发货')` |
+| `如果金额大于100并且订单状态是已发货` | `(#amount > 100) and (#订单状态 == '已发货')` |
+| `amount > 1,000 and amount < 2,000` | `(#amount > 1000) and (#amount < 2000)` |
+| `a or b and c` | `(a) or ((b) and (c))` |
+| `a and b or c` | `((a) and (b)) or (c)` |
 
-Accepted connectors are `且`, `并且`, `同时`, `而且`, `或`, `或者`, `要么`, and the
-English `and` / `or`. `和` is deliberately not one of them: it separates the bounds
-of a range, as in `价格在10和20之间` and `between 100 and 500`.
+Accepted connectors are `且`, `并且`, `同时`, `而且`, `和`, the clause punctuation
+`,` / `，` / `;` / `；`, `或`, `或者`, `要么`, and the English `and` / `or`.
+`和` is only a conjunction outside a range: `价格在10和20之间` and
+`between 100 and 500` keep it as the range separator, just as an `and` or comma
+between two digits belongs to a number or a range rather than to a clause join.
+
+Operator precedence is normalised the way SpEL binds it, with `and` tighter than
+`or`: `a or b and c` becomes `(a) or ((b) and (c))`, and every operand is
+parenthesised so the emitted rule does not depend on the reader knowing that
+precedence. Logic inside parentheses cannot be regrouped at the top level and is
+refused rather than returned with unbalanced brackets.
 
 When a clause has no conversion you get an error naming it:
 

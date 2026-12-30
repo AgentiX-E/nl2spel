@@ -21,8 +21,29 @@ All notable changes to the NL2SpEL project.
   invisible to the ASCII-only `\w` scan and rejected as unknown references.
 - Regression suites: `regression-fixes.test.ts` in all three packages, plus the
   full verified-phrasing table from `docs/user-guide.md` in
-  `nl-to-spel-corpus.test.ts` (86 assertions per run). The `isAscii` skip guards
+  `nl-to-spel-corpus.test.ts` (140 assertions per run). The `isAscii` skip guards
   are gone now that `@agentix-e/spel-ts` 2.0.2 parses Unicode identifiers.
+- **Offline evaluation harness (`packages/nl2spel/eval/`).** A versioned fixture
+  corpus (93 cases across 12 categories), 24 perturbation cases (whitespace,
+  punctuation, synonyms, word order, mixed language, particles) and a committed
+  metric baseline. The runner evaluates the real offline engine, checks semantic
+  equivalence through `@agentix-e/spel-ts` when fixtures are supplied, reports
+  exact/semantic/refusal recall/false-answer/selective-accuracy/coverage and
+  p50/p95 latency, and exits non-zero when any metric regresses against the
+  baseline. Commands: `pnpm --filter @agentix-e/nl2spel run eval` (gate) and
+  `eval:update` (rewrite baseline). CI runs the gate on every push.
+- **Six more built-in patterns (63 → 69).** Postfix comparisons (`大于1000的金额`),
+  `是否` question forms for equality, permissions and boolean properties, and
+  negated boolean forms (`开关不是true` → `#开关 == false`). Comparison, count,
+  collection-size and range patterns accept thousands separators (`1,000`) and
+  Chinese numerals (`一千`, `十八`) through `ChineseNumberParser`.
+- **More clause connectors and precedence regrouping.** `和` (outside a range),
+  Chinese commas and semicolons, and trailing punctuation all split or delimit
+  clauses; `and` binds tighter than `or` and every operand is parenthesised.
+  Leading condition words (`如果`/`假如`/`假设`/`若`/`当`) and sentence-final
+  particles (`吗`/`呢`/`吧`/`啊`/`呀`/`嘛`) are stripped before matching.
+- **Per-file coverage gate.** Every source file — not just each package — meets
+  ≥ 95% statements, branches, functions and lines.
 
 ### Fixed
 
@@ -31,7 +52,7 @@ All notable changes to the NL2SpEL project.
   `账号是否是Admin类型` is a type check (`#账号 instanceof T(Admin)`).
   Collection patterns are restricted to collection fields and outrank the generic
   comparison/null patterns, so `订单列表为空` is `#订单列表.isEmpty()`,
-  `订单列表有数量` style inputs use `.size()`, and scalar `备注为空` is still a
+  `订单列表数量大于10` style inputs use `.size()`, and scalar `备注为空` is still a
   null check. `CN-EQ-STATUS` ignores `是否` and boolean literals; `CN-BOOL-TRUE`
   and `CN-BOOL-FALSE` require explicit truth words; `CN-LOGIC-NOT` outranks
   `contains`, making `不是有效` become `!(有效)`.
@@ -56,6 +77,16 @@ All notable changes to the NL2SpEL project.
 - **Range template/pattern parity** and stale documentation claims across
   `README.md`, `docs/architecture.md`, `docs/user-guide.md`, package READMEs and
   the CI landing page.
+- **Partial answers and pattern shadowing found by probing.** A clause after a
+  Chinese comma, semicolon or `和` was dropped (`金额大于1000，订单状态是已发货`
+  answered only `#amount > 1000`); `订单列表不为空` was read as `为空` with a field
+  ending in `不`; `不低于100的金额` became `#不 < 100`; `订单是否已支付` was read as
+  an `instanceof` check; `开关不是true` compared to the string `'true'`; English
+  `items is empty` was shadowed by the null pattern; `订单列表数量不小于10` stopped
+  at the generic comparison pattern. Parenthesised logic (`!(a and b)`) is now
+  refused instead of emitting unbalanced output, and Chinese ranges
+  (`年龄在18和60之间`) are no longer split on `和`. All of these are pinned in
+  `regression-round2.test.ts` and the 140-assertion end-to-end corpus.
 
 ### Changed
 
@@ -68,6 +99,10 @@ All notable changes to the NL2SpEL project.
   SHAs. `pnpm audit` reports no known vulnerabilities.
 - `benchmark.mjs` now also measures template generation and validation, and exits
   non-zero when an SLO is missed so CI enforces it.
+- Test suite now spans 1164 core tests, 62 OpenAI-provider tests and 79 WebLLM
+  tests; the CI workflow runs the offline evaluation gate alongside coverage, and
+  the README, user guide, architecture notes and package READMEs are synchronised
+  with the implementation.
 
 ## [1.4.1] — 2026-09-14
 

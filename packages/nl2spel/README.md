@@ -2,7 +2,7 @@
 
 > Natural Language → SpEL Core Engine
 >
-> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 980 tests · Chinese & English
+> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1164 tests · Chinese & English
 
 [![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
@@ -20,7 +20,7 @@ Full API documentation → [nl2spel API](https://agentix-e.github.io/nl2spel/api
 ```typescript
 import {
   NL2SpelEngine,        // Main engine
-  PatternMatcher,       // Layer 0: Pattern matching (63 built-in patterns)
+  PatternMatcher,       // Layer 0: Pattern matching (69 built-in patterns)
   IntentClassifier,     // Layer 1: Intent classification (15 NLIntent types)
   TemplateEngine,       // Layer 1: Template filling (15 template categories)
   PromptBuilder,        // Layer 2: LLM Prompt construction
@@ -43,7 +43,7 @@ tokenizer for structural checks and literal boundaries.
 ```
 NL2SpelEngine
 ├── StrategyRouter          (Three-layer strategy routing)
-│   ├── Layer 0: PatternMatcher    (63 built-in patterns, ≤ 1ms average SLO)
+│   ├── Layer 0: PatternMatcher    (69 built-in patterns, ≤ 1ms average SLO)
 │   ├── Layer 1: TemplateEngine    (15 intents, 15 template categories)
 │   └── Layer 2: LLMProvider       (Pluggable, via ProviderRegistry)
 ├── ValidationPipeline      (Parse → Type → Semantic → Context → Final)
@@ -80,6 +80,13 @@ target is missed.
 | Intent classification average | ≤ 5ms |
 | Template generation average | ≤ 10ms |
 | Validation pipeline average | ≤ 5ms |
+
+## Verification
+
+- 1164 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
+  lines) for the package and for every source file.
+- Offline evaluation harness: `pnpm --filter @agentix-e/nl2spel run eval` checks
+  93 corpus cases plus 24 perturbations against a committed baseline.
 
 ## License
 
