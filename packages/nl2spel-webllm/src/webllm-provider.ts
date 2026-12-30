@@ -138,6 +138,9 @@ export class WebLLMProvider implements LLMProvider {
     const engine = this._engine as any;
 
     const startTime = Date.now();
+    const timeoutMs = options?.timeout ?? 30000;
+    const maxRetries = options?.maxRetries ?? 0;
+    const retryDelayMs = options?.retryDelayMs ?? 1000;
 
     const messages = [
       { role: 'system' as const, content: prompt.system },
@@ -150,31 +153,65 @@ export class WebLLMProvider implements LLMProvider {
     //   this.gbnfGenerator.generate(prompt.contextSchema);
     // }
 
+    for (let retry = 0; ; retry += 1) {
+      try {
+        const completion = await this.withTimeout(
+          Promise.resolve(
+            engine.chat.completions.create({
+              messages,
+              temperature: options?.temperature ?? 0.1,
+              max_tokens: options?.maxTokens ?? 512,
+              top_p: options?.topP ?? 0.9,
+            }),
+          ),
+          timeoutMs,
+        );
+
+        const text = completion.choices?.[0]?.message?.content?.trim() ?? '';
+        const usage = completion.usage;
+
+        return {
+          text,
+          model: this.modelConfig.displayName,
+          usage: {
+            promptTokens: usage?.prompt_tokens ?? 0,
+            completionTokens: usage?.completion_tokens ?? 0,
+            totalTokens: usage?.total_tokens ?? 0,
+          },
+          latencyMs: Date.now() - startTime,
+          finishReason: completion.choices?.[0]?.finish_reason ?? 'stop',
+          providerName: 'webllm',
+        };
+      } catch (err) {
+        if (retry >= maxRetries) {
+          throw new Error(`WebLLM generation failed: ${(err as Error).message}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs * (retry + 1)));
+      }
+    }
+  }
+
+  /**
+   * Reject when the engine call does not settle within `timeoutMs`.
+   *
+   * WebLLM's completion API has no abort signal, so a late result is ignored
+   * rather than cancelled; the timer is always cleared so it cannot keep the
+   * event loop alive.
+   */
+  private async withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const completion = await engine.chat.completions.create({
-        messages,
-        temperature: options?.temperature ?? 0.1,
-        max_tokens: options?.maxTokens ?? 512,
-        top_p: options?.topP ?? 0.9,
-      });
-
-      const text = completion.choices?.[0]?.message?.content?.trim() ?? '';
-      const usage = completion.usage;
-
-      return {
-        text,
-        model: this.modelConfig.displayName,
-        usage: {
-          promptTokens: usage?.prompt_tokens ?? 0,
-          completionTokens: usage?.completion_tokens ?? 0,
-          totalTokens: usage?.total_tokens ?? 0,
-        },
-        latencyMs: Date.now() - startTime,
-        finishReason: completion.choices?.[0]?.finish_reason ?? 'stop',
-        providerName: 'webllm',
-      };
-    } catch (err) {
-      throw new Error(`WebLLM generation failed: ${(err as Error).message}`);
+      return await Promise.race([
+        work,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`WebLLM request timed out after ${timeoutMs}ms`)),
+            timeoutMs,
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

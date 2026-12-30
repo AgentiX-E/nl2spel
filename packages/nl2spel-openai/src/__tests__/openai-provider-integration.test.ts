@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { OpenAICompatibleProvider } from '../openai-compatible-provider.js';
+import { PromptBuilder, ValidationPipeline } from '@agentix-e/nl2spel';
 import type { LLMPrompt, ContextSchema } from '@agentix-e/nl2spel';
 
 const API_KEY = process.env.DEEPSEEK_API_KEY ?? '';
@@ -389,6 +390,47 @@ describe('OpenAICompatibleProvider — Real Integration (DeepSeek)', () => {
         expect(response.model).toBeTruthy();
       },
       30000,
+    );
+  });
+
+  // ========================================================================
+  // INT-G12: End-to-end smoke — real PromptBuilder -> provider -> validation
+  // ========================================================================
+  describe('INT-G12: End-to-end smoke', () => {
+    it.runIf(hasAPIKey)(
+      'turns a rule through the real prompt builder into a parseable SpEL expression',
+      async () => {
+        const provider = createProvider();
+        const builder = new PromptBuilder();
+        const pipeline = new ValidationPipeline();
+        const prompt = builder.build(
+          'amount greater than 1000 and status equals done',
+          {
+            root: {
+              name: 'order',
+              type: 'Order',
+              fields: {
+                amount: { type: 'number' },
+                status: { type: 'string' },
+              },
+              methods: {},
+            },
+            variables: {},
+            beans: {},
+            types: {},
+            functions: {},
+          },
+          { language: 'en' },
+        );
+
+        const response = await provider.generate(prompt, { timeout: 30000, temperature: 0.0 });
+
+        expect(response.text).toBeTruthy();
+        expect(response.text).toMatch(/1000/);
+        const validation = await pipeline.validate(response.text);
+        expect(validation.valid).toBe(true);
+      },
+      40000,
     );
   });
 });

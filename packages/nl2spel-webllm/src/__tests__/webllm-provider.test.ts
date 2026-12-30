@@ -206,6 +206,35 @@ describe('WebLLMProvider', () => {
       await expect(provider.generate(BASE_PROMPT)).rejects.toThrow('WebLLM generation failed');
     });
 
+    it('should not retry local generation by default', async () => {
+      const provider = new WebLLMProvider({ model: 'gemma-2-2b-it' });
+      await provider.initialize();
+      mockCreateCompletions.mockRejectedValueOnce(new Error('GPU out of memory'));
+      await expect(provider.generate(BASE_PROMPT)).rejects.toThrow('WebLLM generation failed');
+      expect(mockCreateCompletions).toHaveBeenCalledTimes(1);
+    });
+
+    it('should retry a failed engine call when maxRetries is set', async () => {
+      const provider = new WebLLMProvider({ model: 'gemma-2-2b-it' });
+      await provider.initialize();
+      mockCreateCompletions.mockRejectedValueOnce(new Error('transient GPU error'));
+      const response = await provider.generate(BASE_PROMPT, {
+        maxRetries: 1,
+        retryDelayMs: 1,
+      });
+      expect(response.text).toBe('#order.amount > 1000');
+      expect(mockCreateCompletions).toHaveBeenCalledTimes(2);
+    });
+
+    it('should reject a hanging engine call after the timeout', async () => {
+      const provider = new WebLLMProvider({ model: 'gemma-2-2b-it' });
+      await provider.initialize();
+      mockCreateCompletions.mockImplementationOnce(() => new Promise(() => {}));
+      await expect(provider.generate(BASE_PROMPT, { timeout: 20 })).rejects.toThrow(
+        /timed out after 20ms/,
+      );
+    });
+
     it('should handle null content in engine response', async () => {
       const provider = new WebLLMProvider({ model: 'gemma-2-2b-it' });
       await provider.initialize();

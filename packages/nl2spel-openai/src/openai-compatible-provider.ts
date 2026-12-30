@@ -167,9 +167,10 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
     const timeout = options?.timeout ?? 30000;
     const maxRetries = options?.maxRetries ?? 2;
-    let lastError: Error | null = null;
+    const retryDelayMs = options?.retryDelayMs ?? 1000;
 
-    for (let retry = 0; retry <= maxRetries; retry++) {
+    let retry = 0;
+    for (;;) {
       try {
         const response = await this.fetchWithTimeout(
           `${this.baseURL}/chat/completions`,
@@ -213,15 +214,12 @@ export class OpenAICompatibleProvider implements LLMProvider {
           providerName: this.name,
         };
       } catch (err) {
-        lastError = err as Error;
-        if (!isRetryable(err)) throw err;
-        if (retry < maxRetries) {
-          await new Promise((r) => setTimeout(r, 1000 * (retry + 1)));
-        }
+        const sanitized = this.sanitizeError(err);
+        if (!isRetryable(err) || retry >= maxRetries) throw sanitized;
+        retry += 1;
+        await new Promise((r) => setTimeout(r, retryDelayMs * retry));
       }
     }
-
-    throw lastError ?? new Error('Request failed without an error');
   }
 
   async *generateStream(
@@ -250,16 +248,24 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
-      const response = await fetch(`${this.baseURL}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
-          ...this.headers,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      let response: Response;
+      try {
+        response = await fetch(`${this.baseURL}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.apiKey}`,
+            ...this.headers,
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (controller.signal.aborted) {
+          throw new Error(`Request timed out after ${timeout}ms`);
+        }
+        throw error;
+      }
 
       if (!response.ok) {
         const text = await response.text().catch(() => '');
@@ -341,6 +347,8 @@ export class OpenAICompatibleProvider implements LLMProvider {
       }
 
       yield { delta: '', accumulated, done: true, finishReason: 'stop' };
+    } catch (error) {
+      throw this.sanitizeError(error);
     } finally {
       clearTimeout(timeoutId);
       reader?.releaseLock();
@@ -423,6 +431,29 @@ export class OpenAICompatibleProvider implements LLMProvider {
     return this._promptBuilder;
   }
 
+  /**
+   * Hide the configured credential if a backend or transport error echoes it.
+   */
+  private redact(message: string): string {
+    if (!this.apiKey) return message;
+    return message.split(this.apiKey).join('[REDACTED]');
+  }
+
+  /**
+   * Normalise a rejection into an Error without the configured credential.
+   *
+   * Mutating the original Error keeps its class and status (`ProviderHttpError`,
+   * `AbortError`) intact, so callers can still classify the failure.
+   */
+  private sanitizeError(error: unknown): Error {
+    if (error instanceof Error) {
+      const message = this.redact(error.message);
+      if (message !== error.message) error.message = message;
+      return error;
+    }
+    return new Error(this.redact(String(error)));
+  }
+
   private async fetchWithTimeout(
     url: string,
     init: RequestInit,
@@ -437,6 +468,11 @@ export class OpenAICompatibleProvider implements LLMProvider {
         signal: controller.signal,
       });
       return response;
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error(`Request timed out after ${timeoutMs}ms`);
+      }
+      throw error;
     } finally {
       clearTimeout(timeoutId);
     }

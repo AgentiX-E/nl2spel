@@ -138,6 +138,9 @@ export interface LLMGenerateOptions {
 
   /** Maximum retry count */
   maxRetries?: number;
+
+  /** Base delay between retries in milliseconds (default 1000) */
+  retryDelayMs?: number;
 }
 
 /**

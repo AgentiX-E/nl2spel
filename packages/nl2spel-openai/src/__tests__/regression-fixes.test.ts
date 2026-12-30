@@ -380,4 +380,148 @@ describe('OpenAICompatibleProvider regression fixes', () => {
     }).rejects.toThrow('API stream error: stream broke');
     expect(reader.releaseLock).toHaveBeenCalled();
   });
+
+  it('uses the configured model when the response omits one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              choices: [{ message: { content: '#x > 0' }, finish_reason: 'stop' }],
+              usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+            }),
+          ),
+      }),
+    );
+
+    const response = await createProvider().generate(PROMPT, { maxRetries: 0 });
+    expect(response.model).toBe('deepseek-chat');
+    expect(response.text).toBe('#x > 0');
+  });
+
+  it('propagates a non-abort transport error from generate', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('socket hang up')));
+
+    await expect(createProvider().generate(PROMPT, { maxRetries: 0 })).rejects.toThrow(
+      'socket hang up',
+    );
+  });
+
+  it('wraps a non-Error rejection from fetch', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue('upstream returned a string'));
+
+    await expect(createProvider().generate(PROMPT, { maxRetries: 0 })).rejects.toThrow(
+      'upstream returned a string',
+    );
+  });
+
+  it('keeps error messages when no API key is configured', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('upstream down')));
+    const provider = new OpenAICompatibleProvider({ provider: 'openai', apiKey: '' });
+
+    await expect(provider.generate(PROMPT, { maxRetries: 0 })).rejects.toThrow('upstream down');
+  });
+
+  it('rejects a successful response with an empty body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(''),
+      }),
+    );
+
+    await expect(createProvider().generate(PROMPT, { maxRetries: 0 })).rejects.toThrow(
+      /Invalid JSON response \(HTTP 200\): $/,
+    );
+  });
+
+  it('reports the raw body when a failed stream has no error message', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: () => Promise.resolve('{"error":{}}'),
+      }),
+    );
+
+    await expect(async () => {
+      for await (const _chunk of createProvider().generateStream!(PROMPT)) {
+        // drain
+      }
+    }).rejects.toThrow('API error (500): {"error":{}}');
+  });
+
+  it('yields a trailing data chunk that lacks a newline', async () => {
+    const reader = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          done: false,
+          value: new TextEncoder().encode(
+            'data: {"choices":[{"delta":{"content":"#x > 0"},"finish_reason":null}]}',
+          ),
+        })
+        .mockResolvedValueOnce({ done: true, value: new Uint8Array() }),
+      releaseLock: vi.fn(),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, body: { getReader: () => reader } }),
+    );
+
+    const chunks = [];
+    for await (const chunk of createProvider().generateStream!(PROMPT)) {
+      chunks.push(chunk);
+    }
+    expect(chunks).toEqual([
+      { delta: '#x > 0', accumulated: '#x > 0', done: false, finishReason: undefined },
+      { delta: '', accumulated: '#x > 0', done: true, finishReason: 'stop' },
+    ]);
+  });
+
+  it('ignores a trailing non-data line that lacks a newline', async () => {
+    const reader = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({
+          done: false,
+          value: new TextEncoder().encode(
+            'data: {"choices":[{"delta":{"content":"#x"},"finish_reason":null}]}\n: keep-alive',
+          ),
+        })
+        .mockResolvedValueOnce({ done: true, value: new Uint8Array() }),
+      releaseLock: vi.fn(),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, body: { getReader: () => reader } }),
+    );
+
+    const chunks = [];
+    for await (const chunk of createProvider().generateStream!(PROMPT)) {
+      chunks.push(chunk);
+    }
+    expect(chunks).toHaveLength(2);
+    expect(chunks[1]).toEqual({
+      delta: '',
+      accumulated: '#x',
+      done: true,
+      finishReason: 'stop',
+    });
+  });
+
+  it('propagates a non-abort transport error from a stream', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('stream socket reset')));
+
+    await expect(async () => {
+      for await (const _chunk of createProvider().generateStream!(PROMPT)) {
+        // drain
+      }
+    }).rejects.toThrow('stream socket reset');
+  });
 });

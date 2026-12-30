@@ -30,6 +30,14 @@ export type {
 // ProviderRegistry
 export { ProviderRegistry } from './provider/provider-registry.js';
 
+// Shared provider conformance suite (used by provider packages and third parties)
+export { providerContractChecks } from './provider/provider-contract.js';
+export type {
+  ProviderContractCheck,
+  ProviderContractHarness,
+  ProviderContractOutcome,
+} from './provider/provider-contract.js';
+
 // Context
 export { ContextExtractor } from './context/context-extractor.js';
 export { SchemaFormatter } from './context/schema-formatter.js';
