@@ -657,5 +657,37 @@ describe('StrategyRouter', () => {
       const router = new StrategyRouter(new ProviderRegistry());
       expect(router.decomposeClauses('金额大于1000')).toBeNull();
     });
+
+    it('falls through when a logic pattern cannot be regrouped at top level', async () => {
+      // The logic pattern matches the parenthesised conjunction, but the
+      // connector is below the top level, so regrouping refuses and the match
+      // must not be returned as-is (its output would be unbalanced).
+      const router = new StrategyRouter(new ProviderRegistry());
+
+      await expect(router.generate('!(a and b)')).rejects.toThrow('No LLM providers available');
+    });
+
+    it('propagates unexpected decomposition errors instead of classifying them as refusals', async () => {
+      const router = new StrategyRouter(new ProviderRegistry());
+      router.decomposeClauses = () => {
+        throw new TypeError('unexpected decomposition failure');
+      };
+
+      await expect(router.generate('金额大于1000且金额小于5000')).rejects.toThrow(
+        'unexpected decomposition failure',
+      );
+    });
+
+    it('reports Unknown when the last provider throws a value without a message', async () => {
+      const registry = new ProviderRegistry();
+      const provider = createMockLLMProvider('broken');
+      (provider.generate as any) = vi.fn().mockRejectedValue({ code: 500 });
+      registry.register(provider);
+      const router = new StrategyRouter(registry);
+
+      await expect(router.generate('一个非常复杂的需要LLM处理的查询')).rejects.toThrow(
+        'All LLM providers failed. Last error: Unknown',
+      );
+    });
   });
 });

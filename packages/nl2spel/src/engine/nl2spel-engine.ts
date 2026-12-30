@@ -6,7 +6,12 @@ import {
 import { ProviderRegistry } from '../provider/provider-registry.js';
 import type { LLMProvider } from '../provider/llm-provider.js';
 import type { PatternDefinition } from '../pattern/pattern-definition.js';
-import { splitClauses, patternExpressesWholeSentence } from '../pattern/clause-splitter.js';
+import {
+  splitClauses,
+  patternExpressesWholeSentence,
+  patternJoinsClauses,
+  regroupClauses,
+} from '../pattern/clause-splitter.js';
 import type { PatternMatchResult } from '../pattern/pattern-matcher.js';
 import { IntentClassifier } from '../template/intent-classifier.js';
 import type { IntentResult } from '../template/intent-classifier.js';
@@ -254,9 +259,21 @@ export class NL2SpelEngine {
     }
 
     if (wholeIsFaithful) {
+      let expression = patternResult.spel!;
+      if (patternJoinsClauses(patternResult.pattern)) {
+        // The logic patterns capture raw operands and emit them in their own
+        // order. Regrouping from the top-level connectors applies SpEL
+        // precedence (`and` binds tighter than `or`) and refuses a match that
+        // only exists inside parentheses, such as `!(a and b)`.
+        const regrouped = regroupClauses(nl);
+        if (regrouped === null) {
+          throw new Error('Cannot generate expression offline: no pattern or template matched.');
+        }
+        expression = regrouped;
+      }
       return this.finalize(
         nl,
-        patternResult.spel!,
+        expression,
         'pattern',
         patternResult.confidence,
         { patternId: patternResult.pattern?.id },

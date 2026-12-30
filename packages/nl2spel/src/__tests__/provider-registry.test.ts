@@ -143,6 +143,18 @@ describe('ProviderRegistry', () => {
       expect(prioritized[1]!.name).toBe('second');
     });
 
+    it('should break an explicit priority tie by registration order', async () => {
+      const registry = new ProviderRegistry();
+      registry.register(createMockProvider('registered-first'), { priority: 5 });
+      registry.register(createMockProvider('registered-second'), { priority: 5 });
+
+      const prioritized = await registry.getPrioritized();
+      expect(prioritized.map((provider) => provider.name)).toEqual([
+        'registered-first',
+        'registered-second',
+      ]);
+    });
+
     it('should return empty array when no providers are available', async () => {
       const registry = new ProviderRegistry();
       registry.register(createMockProvider('openai', { isAvailable: false }));
@@ -156,6 +168,20 @@ describe('ProviderRegistry', () => {
       const registry = new ProviderRegistry();
       const prioritized = await registry.getPrioritized();
       expect(prioritized).toHaveLength(0);
+    });
+
+    // Offline provider registered first: the comparator then sees the online
+    // provider as `a` and the offline one as `b` with every swap direction.
+    it('should prioritize an offline provider registered before an online one', async () => {
+      const registry = new ProviderRegistry();
+      const offlineProvider = createMockProvider('webllm', { offlineAvailable: true });
+      const onlineProvider = createMockProvider('openai', { offlineAvailable: false });
+
+      registry.register(offlineProvider, { priority: 100 });
+      registry.register(onlineProvider, { priority: 0 });
+
+      const prioritized = await registry.getPrioritized();
+      expect(prioritized.map((provider) => provider.name)).toEqual(['webllm', 'openai']);
     });
 
     // Both offline → sort by priority then registration order

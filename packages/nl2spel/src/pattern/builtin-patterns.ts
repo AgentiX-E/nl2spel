@@ -1,7 +1,7 @@
 import type { PatternDefinition } from './pattern-definition.js';
 
 /**
- * Built-in pattern library — covers ≥80% Easy scenarios, 63 PatternDefinitions.
+ * Built-in pattern library — covers ≥80% Easy scenarios, 69 PatternDefinitions.
  *
  * Core design:
  * 1. All patterns use named capture groups `(?<field>…)` or `(?<value>…)` to extract parameters
@@ -68,7 +68,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
 
   {
     id: 'CN-NULL-NOT',
-    match: /^(?<field>\S+?)\s*(?:不为空|不是空的|有值|存在|不为null)$/,
+    match: /^(?<field>[^\s，,、]+?)\s*(?:是否)?(?:不为空|不是空的|有值|存在|不为null)$/,
     spelTemplate: '#{field} != null',
     slots: {},
     priority: 98,
@@ -79,7 +79,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-NULL-IS',
-    match: /^(?<field>\S+?)\s*(?:为空|是空的|不存在|无值|为null)$/,
+    match: /^(?<field>[^\s，,、]+?)\s*(?:是否)?(?:(?<!不)为空|是空的|不存在|无值|为null)$/,
     spelTemplate: '#{field} == null',
     slots: {},
     priority: 97,
@@ -117,7 +117,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
 
   {
     id: 'CN-CMP-GE',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:不小于|不低于|大于等于|>=)\s*(?<value>\d+(?:\.\d+)?)/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?:不小于|不低于|大于等于|>=)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))/,
     spelTemplate: '#{field} >= {value}',
     slots: { value: { key: 'value', type: 'number', transform: 'toNumber' } },
     priority: 93,
@@ -128,7 +129,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-CMP-LE',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:不大于|不超过|小于等于|<=)\s*(?<value>\d+(?:\.\d+)?)/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?:不大于|不超过|小于等于|<=)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))/,
     spelTemplate: '#{field} <= {value}',
     slots: { value: { key: 'value', type: 'number', transform: 'toNumber' } },
     priority: 93,
@@ -139,7 +141,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-CMP-GT',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:大于|超过|高于)\s*(?<value>\d+(?:\.\d+)?)/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?<!不)(?:大于|超过|高于)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))/,
     spelTemplate: '#{field} > {value}',
     slots: { value: { key: 'value', type: 'number', transform: 'toNumber' } },
     priority: 92,
@@ -150,7 +153,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-CMP-LT',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:小于|低于|不到)\s*(?<value>\d+(?:\.\d+)?)/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?<!不)(?:小于|低于|不到)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))/,
     spelTemplate: '#{field} < {value}',
     slots: { value: { key: 'value', type: 'number', transform: 'toNumber' } },
     priority: 92,
@@ -160,10 +164,44 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
     confidence: 0.95,
   },
 
+  {
+    id: 'CN-CMP-POSTFIX',
+    // Chinese also puts the comparison before the field: `大于1000的金额`.
+    // The normal form is `<field><op><value>`, so this is the same rule with
+    // the operands in the other order.
+    match:
+      /^(?<op>大于等于|小于等于|不小于|不大于|不低于|不高于|大于|超过|高于|小于|低于|不超过|不到)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))\s*的\s*(?<field>[^\s，,、]+)$/,
+    spelTemplate: '#{field} {op} {value}',
+    slots: {
+      value: { key: 'value', type: 'number', transform: 'toNumber' },
+      op: { key: 'op', type: 'literal' },
+    },
+    priority: 90,
+    tags: ['comparison', 'postfix', 'chinese'],
+    examples: [{ nl: '大于1000的金额', spel: '#amount > 1000' }],
+    difficulty: 'easy',
+    confidence: 0.9,
+  },
+
   // ================================================================
   // Group 3: String/status equality — pri 91
   // ================================================================
 
+  {
+    id: 'CN-EQ-QUESTION',
+    // `订单状态是否为已发货` is a yes/no equality question, not a type check.
+    // The type pattern only claims `是否为` when a `类型`/`type`/`class`
+    // suffix makes the type reading explicit.
+    match:
+      /^(?!.*(?:类型|type|class)\s*$)(?<field>[^\s，,、]+?)\s*(?:是否等于|是否为)\s*(?<value>[^\s，,、]+)$/,
+    spelTemplate: "#{field} == '{value}'",
+    slots: { value: { key: 'value', type: 'string' } },
+    priority: 86,
+    tags: ['comparison', 'eq', 'question', 'string'],
+    examples: [{ nl: '订单状态是否为已发货', spel: "#订单状态 == '已发货'" }],
+    difficulty: 'easy',
+    confidence: 0.9,
+  },
   {
     id: 'CN-EQ-STATUS',
     // `是` must not be the first character of `是否` ("账号是否是Admin类型"
@@ -194,7 +232,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   // CN: "order status is not cancelled" — must be before NOT pattern
   {
     id: 'CN-NE-STATUS',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:不等于|!=|不是)\s*(?<value>[^\s，,、]+)$/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?:不等于|!=|不是)\s*(?!(?:true|false|真|假)$)(?<value>[^\s，,、]+)$/i,
     spelTemplate: "#{field} != '{value}'",
     slots: { value: { key: 'value', type: 'string' } },
     priority: 91,
@@ -218,7 +257,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   // CN/EN: count equality
   {
     id: 'CN-EQ-COUNT',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:等于|==)\s*(?<value>\d+)/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?:等于|为|==)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))/,
     spelTemplate: '#{field} == {value}',
     slots: { value: { key: 'value', type: 'number', transform: 'toNumber' } },
     priority: 91,
@@ -251,12 +291,26 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
     // into `hasRole('否是Admin类型')`, shadowing CN-EQ-STATUS and
     // CN-TYPE-INSTANCEOF. The lookahead requires one of those signals.
     match:
-      /^(?=(?:.*(?:用户|角色|权限|拥有|具有)))(?<field>[^\s，,、]+?)\s*(?:是|拥有|具有|有)\s*(?<role>[^\s，,、]+?)(?:角色|权限)?$/,
+      /^(?=(?:.*(?:用户|角色|权限|拥有|具有)))(?<field>[^\s，,、]+?)\s*(?:是(?!否)|拥有|具有|(?<!是)有)\s*(?<role>[^\s，,、]+?)(?:角色|权限)?$/,
     spelTemplate: "hasRole('{role}')",
     slots: { role: { key: 'role', type: 'string' } },
-    priority: 86,
+    priority: 89,
     tags: ['permission', 'hasRole'],
     examples: [{ nl: '用户是管理员', spel: "hasRole('管理员')" }],
+    difficulty: 'easy',
+    confidence: 0.9,
+  },
+  {
+    id: 'CN-PERM-QUESTION',
+    // `当前用户是否有管理员权限` asks the same permission question; without
+    // this pattern the role check reads `是否有` as a verb and captures `否有…`.
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?:是否(?:拥有|具有|有)|有无)\s*(?<role>[^\s，,、]+?)(?:角色|权限)?$/,
+    spelTemplate: "hasRole('{role}')",
+    slots: { role: { key: 'role', type: 'string' } },
+    priority: 90,
+    tags: ['permission', 'hasRole'],
+    examples: [{ nl: '当前用户是否有管理员权限', spel: "hasRole('管理员')" }],
     difficulty: 'easy',
     confidence: 0.9,
   },
@@ -307,7 +361,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
     // collection signal and it sits above CN-NULL-IS for the sentences that
     // carry one ("订单列表为空" is not a null check).
     match:
-      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:为空|是空的|没有|无)\s*(?:元素|数据|项)?$/,
+      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:是否)?(?:(?<![不非])为空|是空的|没有|无)\s*(?:元素|数据|项)?$/,
     spelTemplate: '#{field}.isEmpty()',
     slots: {},
     priority: 99,
@@ -318,10 +372,10 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'EN-COLL-EMPTY',
-    match: /^(?<field>\w+)\s+is\s+empty$/i,
+    match: /^(?=\w*(?:item|list|collection|tag|array|set|map))(?<field>\w+)\s+is\s+empty$/i,
     spelTemplate: '#{field}.isEmpty()',
     slots: {},
-    priority: 88,
+    priority: 97,
     tags: ['collection', 'isEmpty', 'english'],
     examples: [{ nl: 'items is empty', spel: '#items.isEmpty()' }],
     difficulty: 'easy',
@@ -330,7 +384,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   {
     id: 'CN-COLL-NOTEMPTY',
     match:
-      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:不为空|有)\s*(?:元素|数据|项)?$/,
+      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:是否)?(?:(?<![不非])不为空|(?<![不非])有)\s*(?:元素|数据|项)?$/,
     spelTemplate: '!#{field}.isEmpty()',
     slots: {},
     priority: 99,
@@ -341,10 +395,11 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'EN-COLL-NOTEMPTY',
-    match: /^(?<field>\w+)\s+(?:has\s+items|is\s+not\s+empty)$/i,
+    match:
+      /^(?=\w*(?:item|list|collection|tag|array|set|map))(?<field>\w+)\s+(?:has\s+items|is\s+not\s+empty)$/i,
     spelTemplate: '!#{field}.isEmpty()',
     slots: {},
-    priority: 86,
+    priority: 97,
     tags: ['collection', 'isNotEmpty', 'english'],
     examples: [{ nl: 'items is not empty', spel: '!#items.isEmpty()' }],
     difficulty: 'easy',
@@ -352,7 +407,8 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-COLL-CONTAINS',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:中\s*)?(?:包含|含有|有)\s*(?<element>[^\s，,、]+)/,
+    match:
+      /^(?<field>[^\s，,、]+?)\s*(?:是否)?(?:中\s*)?(?:包含|含有|有)\s*(?<element>[^\s，,、]+)/,
     spelTemplate: "#{field}.contains('{element}')",
     slots: { element: { key: 'element', type: 'string' } },
     priority: 87,
@@ -378,13 +434,13 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
     // field ("订单数量大于10") is not collection-specific and is left to
     // CN-CMP-GT. The priority outranks CN-CMP-GT for the same reason.
     match:
-      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:数量|个数|大小|长度)\s*(?<op>大于|>|超过|小于|<|等于|==)\s*(?<value>\d+)/,
+      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:数量|个数|大小|长度)\s*(?<op>大于等于|小于等于|不小于|不大于|>=|<=|大于|超过|小于|等于|==|为|>|<)\s*(?<value>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))/,
     spelTemplate: '#{field}.size() {op} {value}',
     slots: {
       value: { key: 'value', type: 'number', transform: 'toNumber' },
       op: { key: 'op', type: 'literal' },
     },
-    priority: 93,
+    priority: 94,
     tags: ['collection', 'size'],
     examples: [{ nl: '订单列表数量大于10', spel: '#订单列表.size() > 10' }],
     difficulty: 'medium',
@@ -505,7 +561,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   {
     id: 'CN-RANGE-BETWEEN',
     match:
-      /^(?<field>[^\s，,、]+?)\s*(?:在|介于)\s*(?<min>\d+)\s*(?:和|到|~)\s*(?<max>\d+)\s*(?:之间|范围)?/,
+      /^(?<field>[^\s，,、]+?)\s*(?:是否)?(?:在|介于)\s*(?<min>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))\s*(?:和|到|~)\s*(?<max>(?:(?:\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万亿点]+))\s*(?:之间|范围)?/,
     spelTemplate: '#{field} between {{min}, {max}}',
     slots: {
       min: { key: 'min', type: 'number', transform: 'toNumber' },
@@ -629,7 +685,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   {
     id: 'CN-TYPE-INSTANCEOF',
     match:
-      /^(?<field>[^\s，,、]+?)\s*(?:是否是|是否为|是|instanceof)\s*(?<type>[^\s，,、]+?)\s*(?:类型|类型|type|class)?$/i,
+      /^(?<field>[^\s，,、]+?)\s*(?:是否是|是否为(?=.*(?:类型|type|class)\s*$)|是(?!否)|instanceof)\s*(?<type>[^\s，,、]+?)\s*(?:类型|type|class)?$/i,
     spelTemplate: '#{field} instanceof T({type})',
     slots: { type: { key: 'type', type: 'variable' } },
     priority: 74,
@@ -654,6 +710,29 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   // Group 11: Boolean — pri 70-74
   // ================================================================
 
+  {
+    id: 'CN-BOOL-NOT-TRUE',
+    // `不是true` is boolean negation, not a string inequality with `'true'`.
+    match: /^(?<field>[^\s，,、]+?)(?<![不非])\s*(?:不是|!=)\s*(?:true|真|yes)$/i,
+    spelTemplate: '#{field} == false',
+    slots: {},
+    priority: 77,
+    tags: ['boolean', 'isFalse'],
+    examples: [{ nl: '开关不是true', spel: '#开关 == false' }],
+    difficulty: 'easy',
+    confidence: 0.92,
+  },
+  {
+    id: 'CN-BOOL-NOT-FALSE',
+    match: /^(?<field>[^\s，,、]+?)(?<![不非])\s*(?:不是|!=)\s*(?:false|假|no)$/i,
+    spelTemplate: '#{field} == true',
+    slots: {},
+    priority: 77,
+    tags: ['boolean', 'isTrue'],
+    examples: [{ nl: '开关不是false', spel: '#开关 == true' }],
+    difficulty: 'easy',
+    confidence: 0.92,
+  },
   {
     id: 'CN-BOOL-TRUE',
     // The value must be an explicit truth word: accepting any Latin word made
@@ -703,6 +782,25 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
     examples: [{ nl: 'flag is false', spel: '#flag == false' }],
     difficulty: 'easy',
     confidence: 0.95,
+  },
+  {
+    id: 'CN-BOOL-PROPERTY',
+    // `<subject>是否<property>` asks about a boolean property on the subject,
+    // e.g. `订单是否已支付` -> `#订单.已支付`. A type check such as
+    // `订单是否是Admin` is excluded by the lookahead and left to
+    // CN-TYPE-INSTANCEOF.
+    match:
+      /^(?<subject>[^\s，,、]+?)(?:的)?是否(?!是|为|否|大于|小于|超过|低于|等于)(?<property>[^\s，,、]+?)(?:吗|呢|\?|？)?$/,
+    spelTemplate: '#{subject}.{property}',
+    slots: {
+      subject: { key: 'subject', type: 'string' },
+      property: { key: 'property', type: 'string' },
+    },
+    priority: 70,
+    tags: ['boolean', 'property', 'question'],
+    examples: [{ nl: '订单是否已支付', spel: '#订单.已支付' }],
+    difficulty: 'medium',
+    confidence: 0.8,
   },
   {
     id: 'CN-BOOL-FIELD',

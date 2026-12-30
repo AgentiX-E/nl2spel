@@ -4,6 +4,8 @@ import {
   decompose,
   splitClauses,
   patternExpressesWholeSentence,
+  patternJoinsClauses,
+  regroupClauses,
   UnconvertibleClauseError,
 } from '../pattern/clause-splitter.js';
 import { IntentClassifier } from '../template/intent-classifier.js';
@@ -162,15 +164,24 @@ export class StrategyRouter {
     let clauseFailure: UnconvertibleClauseError | null = null;
 
     const wholeMatch = this.patternMatcher.match(nl);
-    const wholeIsFaithful =
+    let wholeIsFaithful =
       wholeMatch.matched &&
       wholeMatch.confidence >= this.config.patternMinConfidence! &&
       (!isCompound || patternExpressesWholeSentence(wholeMatch.pattern));
+    let wholeExpression = wholeMatch.spel!;
+    if (wholeIsFaithful && patternJoinsClauses(wholeMatch.pattern)) {
+      const regrouped = regroupClauses(nl);
+      if (regrouped === null) {
+        wholeIsFaithful = false;
+      } else {
+        wholeExpression = regrouped;
+      }
+    }
 
     if (wholeIsFaithful) {
-      if (await isValid(wholeMatch.spel!)) {
+      if (await isValid(wholeExpression)) {
         return {
-          expression: wholeMatch.spel!,
+          expression: wholeExpression,
           strategy: 'pattern',
           confidence: wholeMatch.confidence,
           metadata: { patternId: wholeMatch.pattern?.id },
@@ -180,7 +191,7 @@ export class StrategyRouter {
 
       // Pattern result validation failed, try AutoFix
       try {
-        const afResult = this.autoFixer.fix(wholeMatch.spel!);
+        const afResult = this.autoFixer.fix(wholeExpression);
         if (afResult.wasFixed && (await isValid(afResult.expression))) {
           return {
             expression: afResult.expression,
@@ -350,13 +361,17 @@ export class StrategyRouter {
       return result.spel!;
     };
 
-    const decomposition = decompose(nl, convert);
-    if (decomposition === null) return null;
+    // splitClauses was already found to return more than one clause above, and
+    // decompose splits the same input with the same rule, so it cannot return
+    // null here.
+    const decomposition = decompose(nl, convert)!;
 
     return {
       expression: decomposition.expression,
       clauses: decomposition.clauses,
-      confidence: confidences.length > 0 ? Math.min(...confidences) : 0,
+      // Every non-empty clause was converted, and an all-empty split throws
+      // UnconvertibleClauseError, so at least one confidence was recorded.
+      confidence: Math.min(...confidences),
     };
   }
 

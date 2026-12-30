@@ -23,10 +23,15 @@
  * so that `或者` is not consumed as `或` followed by a stray `者`.
  */
 const CONNECTORS: ReadonlyArray<{ pattern: RegExp; operator: 'and' | 'or' }> = [
-  // Chinese conjunctions. `和` is deliberately absent: it is a range separator in
-  // `价格在10和20之间`, not a conjunction.
-  { pattern: /(?:并且|且|同时|而且|、)/y, operator: 'and' },
+  // Chinese conjunctions. `和` is only a conjunction outside a range context
+  // (`价格在10和20之间` keeps it as the range separator) — see
+  // `isChineseRangeConnector`.
+  { pattern: /(?:并且|且|同时|而且|、|和)/y, operator: 'and' },
   { pattern: /(?:或者|或|要么)/y, operator: 'or' },
+  // Clause punctuation. `金额大于1000，订单状态是已发货` joins two conditions
+  // just like an explicit conjunction; treating the comma as punctuation only
+  // let the comparison pattern answer with the first condition alone.
+  { pattern: /[，,；;]/y, operator: 'and' },
   // English conjunctions, matched as whole words.
   { pattern: /\band\b/iy, operator: 'and' },
   { pattern: /\bor\b/iy, operator: 'or' },
@@ -68,6 +73,18 @@ const CLOSERS = new Set([')', ']', '}']);
 
 /** True when `ch` is a digit, used to protect the `and` inside `between 1 and 5`. */
 const isDigit = (ch: string | undefined): boolean => ch !== undefined && ch >= '0' && ch <= '9';
+
+/**
+ * True when the `和` at `index` is the separator of a Chinese range expression
+ * such as `价格在10和20之间`, rather than a conjunction between two clauses.
+ */
+function isChineseRangeConnector(input: string, index: number): boolean {
+  const before = input.slice(0, index);
+  const after = input.slice(index + 1);
+  const opensRange = /(?:在|介于)[^，,；;]*$/.test(before);
+  const closesRange = /^[^，,；;]*(?:之间|范围|以内)/.test(after);
+  return opensRange && closesRange;
+}
 
 /**
  * Find the next top-level connector at or after `from`.
@@ -116,16 +133,25 @@ function nextConnector(
       pattern.lastIndex = i;
       const match = pattern.exec(input);
       if (!match) continue;
-      // An `and` directly between two numbers belongs to a range expression
-      // (`amount between 100 and 500`), not to a conjunction.
+      const text = match[0];
       if (operator === 'and') {
+        // An `and`, comma or `和` directly between two numbers belongs to a
+        // range expression (`amount between 100 and 500`) or is a thousands
+        // separator (`1,000`), not to a conjunction.
         let before = i - 1;
         while (before >= 0 && input[before] === ' ') before -= 1;
-        let after = i + match[0].length;
+        let after = i + text.length;
         while (after < input.length && input[after] === ' ') after += 1;
-        if (isDigit(input[before]) && isDigit(input[after])) continue;
+        if (
+          (text === 'and' || text === ',' || text === '，' || text === '和') &&
+          isDigit(input[before]) &&
+          isDigit(input[after])
+        ) {
+          continue;
+        }
+        if (text === '和' && isChineseRangeConnector(input, i)) continue;
       }
-      return { index: i, length: match[0].length, operator };
+      return { index: i, length: text.length, operator };
     }
   }
 
@@ -139,21 +165,24 @@ function nextConnector(
  * treat "one clause" and "no decomposition needed" identically.
  */
 export function splitClauses(input: string): Clause[] {
+  // Trailing punctuation does not introduce a clause: `金额大于1000,` is one
+  // condition, not a condition plus an empty fragment.
+  const scanned = input.replace(/[，,。.!！?？;；:：\s]+$/, '');
   const clauses: Clause[] = [];
   let start = 0;
   let connector: 'and' | 'or' = 'and';
   let cursor = 0;
 
   for (;;) {
-    const found = nextConnector(input, cursor);
+    const found = nextConnector(scanned, cursor);
     if (found === null) break;
-    clauses.push({ text: input.slice(start, found.index).trim(), connector });
+    clauses.push({ text: scanned.slice(start, found.index).trim(), connector });
     connector = found.operator;
     start = found.index + found.length;
     cursor = start;
   }
 
-  const tail = input.slice(start).trim();
+  const tail = scanned.slice(start).trim();
   // A trailing connector leaves the final fragment empty: `金额大于1000且`.
   // Recording it as a clause makes the emptiness explicit to the caller instead
   // of silently discarding the operator.
@@ -178,6 +207,30 @@ export function splitClauses(input: string): Clause[] {
  */
 export function patternExpressesWholeSentence(pattern?: { tags: readonly string[] }): boolean {
   return pattern !== undefined && pattern.tags.some((tag) => tag === 'logic' || tag === 'elvis');
+}
+
+/**
+ * Whether a matched pattern joins its operands itself (`a and b`, `a or b`).
+ *
+ * Such a pattern emits raw operand text without grouping by operator
+ * precedence, so the caller regroups the input with {@link regroupClauses}.
+ * A `not` pattern is not a join.
+ */
+export function patternJoinsClauses(pattern?: { tags: readonly string[] }): boolean {
+  return pattern !== undefined && pattern.tags.some((tag) => tag === 'and' || tag === 'or');
+}
+
+/**
+ * Re-render a compound sentence from its top-level clauses without converting
+ * them, applying the same precedence grouping as {@link decompose}.
+ *
+ * Returns `null` when there is no top-level connector, which is what happens
+ * when a logic pattern matched inside parentheses such as `!(a and b)`; the
+ * caller can then refuse instead of emitting unbalanced output.
+ */
+export function regroupClauses(input: string): string | null {
+  const result = decompose(input, (clause) => clause);
+  return result === null ? null : result.expression;
 }
 
 /**

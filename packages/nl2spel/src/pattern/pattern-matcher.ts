@@ -103,6 +103,9 @@ const CN_FIELD_MAP: Readonly<Record<string, string>> = {
 /** Punctuation that carries no meaning at the end of an input, stripped during normalization. */
 const TRAILING_PUNCTUATION = /[，,。.!！?？;；:：]/;
 
+/** Sentence-final particles that carry no condition, e.g. `已发货吗`. */
+const TRAILING_PARTICLES = new Set(['吗', '呢', '吧', '啊', '呀', '嘛']);
+
 /**
  * Remove trailing punctuation by scanning from the end.
  *
@@ -114,8 +117,13 @@ const TRAILING_PUNCTUATION = /[，,。.!！?？;；:：]/;
  */
 function stripTrailingPunctuation(text: string): string {
   let end = text.length;
-  while (end > 0 && TRAILING_PUNCTUATION.test(text.charAt(end - 1))) {
-    end--;
+  while (end > 0) {
+    const ch = text.charAt(end - 1);
+    if (TRAILING_PUNCTUATION.test(ch) || TRAILING_PARTICLES.has(ch)) {
+      end--;
+      continue;
+    }
+    break;
   }
   return end === text.length ? text : text.slice(0, end);
 }
@@ -235,12 +243,15 @@ export class PatternMatcher {
    * Input normalization
    */
   private normalize(input: string): string {
-    return stripTrailingPunctuation(
-      input
-        .trim()
+    const withoutLeadingConditional = input.trim().replace(/^(?:如果|假如|假设|若|当)\s*/, '');
+    const normalized = stripTrailingPunctuation(
+      withoutLeadingConditional
         .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
         .replace(/\s+/g, ' '),
     );
+    // Digits joined by a single comma are a thousands separator, not a clause
+    // delimiter: `金额大于1,000` must compare against 1000.
+    return normalized.replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1');
   }
 
   /**
@@ -359,11 +370,43 @@ export class PatternMatcher {
    * Resolve the `{op}` placeholder from the comparison wording in the input.
    */
   private resolveOperator(input: string): string {
-    if (input.includes('>=') || input.includes('≥')) return '>=';
-    if (input.includes('<=') || input.includes('≤')) return '<=';
-    if (input.includes('!=') || input.includes('≠')) return '!=';
-    if (input.includes('>') || input.includes('大于') || input.includes('超过')) return '>';
-    if (input.includes('<') || input.includes('小于') || input.includes('低于')) return '<';
+    if (
+      input.includes('>=') ||
+      input.includes('≥') ||
+      input.includes('大于等于') ||
+      input.includes('不小于') ||
+      input.includes('不低于')
+    ) {
+      return '>=';
+    }
+    if (
+      input.includes('<=') ||
+      input.includes('≤') ||
+      input.includes('小于等于') ||
+      input.includes('不大于') ||
+      input.includes('不超过') ||
+      input.includes('不高于')
+    ) {
+      return '<=';
+    }
+    if (input.includes('!=') || input.includes('≠') || input.includes('不等于')) return '!=';
+    if (input.includes('==') || input.includes('等于') || input.includes('为')) return '==';
+    if (
+      input.includes('>') ||
+      input.includes('大于') ||
+      input.includes('超过') ||
+      input.includes('高于')
+    ) {
+      return '>';
+    }
+    if (
+      input.includes('<') ||
+      input.includes('小于') ||
+      input.includes('低于') ||
+      input.includes('不到')
+    ) {
+      return '<';
+    }
     return '>';
   }
 }

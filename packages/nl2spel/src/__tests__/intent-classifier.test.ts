@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { IntentClassifier } from '../template/intent-classifier.js';
+import { IntentClassifier, detectNullPredicate } from '../template/intent-classifier.js';
 import { NLIntent } from '../template/nl-intent.js';
 
 const classifier = new IntentClassifier();
@@ -455,6 +455,26 @@ describe('IntentClassifier', () => {
       const r = classifier.classify('金额在100到500之间');
       const nums = r.entities.filter((e) => e.type === 'value' && !isNaN(Number(e.text)));
       expect(nums.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  // ===== Null predicate boosting =====
+  describe('Null predicate boosting', () => {
+    it('classifies a bare conjunction as LOGICAL without COMPARISON', () => {
+      const r = classifier.classify('a and b');
+      expect(r.primaryIntent).toBe(NLIntent.LOGICAL);
+      expect(r.intents.some((intent) => intent.intent === NLIntent.COMPARISON)).toBe(false);
+    });
+
+    it('credits NULL_CHECK for a predicate without a null keyword', () => {
+      // "不是空" is a recognised negation form but contains no NULL_CHECK
+      // keyword, so the boost creates the intent entry from scratch.
+      const r = classifier.classify('不是空');
+      expect(r.intents.some((intent) => intent.intent === NLIntent.NULL_CHECK)).toBe(true);
+    });
+
+    it('normalizes full-width characters when detecting a null predicate', () => {
+      expect(detectNullPredicate('备注不为空！')).toBe('negated');
     });
   });
 });

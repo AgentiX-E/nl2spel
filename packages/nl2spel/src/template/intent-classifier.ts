@@ -197,33 +197,38 @@ export class IntentClassifier {
       if (score > 0) intentScores.set(intent, score);
     }
 
+    // Add points to an intent's score, creating the entry when absent.
+    const credit = (intent: NLIntent, points: number): void => {
+      intentScores.set(intent, (intentScores.get(intent) ?? 0) + points);
+    };
+
     // Pattern-based boosting
     // If both LOGICAL and COMPARISON detected, LOGICAL gets bonus (combination intent)
     if (intentScores.has(NLIntent.LOGICAL) && intentScores.has(NLIntent.COMPARISON)) {
-      intentScores.set(NLIntent.LOGICAL, (intentScores.get(NLIntent.LOGICAL) ?? 0) + 2);
+      credit(NLIntent.LOGICAL, 2);
     }
     // Boost RANGE if "between X and Y" pattern found
     if (/between\s+\S+\s+(and|,)\s+\S+/i.test(normalized)) {
-      intentScores.set(NLIntent.RANGE, (intentScores.get(NLIntent.RANGE) ?? 0) + 3);
+      credit(NLIntent.RANGE, 3);
     }
     // Boost TYPE_CHECK if "instanceof" or type keywords present
     if (/instanceof/i.test(normalized) || (/是否是/.test(normalized) && /类型/.test(normalized))) {
-      intentScores.set(NLIntent.TYPE_CHECK, (intentScores.get(NLIntent.TYPE_CHECK) ?? 0) + 3);
+      credit(NLIntent.TYPE_CHECK, 3);
     }
     // Boost PROJECTION if explicit projection keywords
     if (/每个/.test(normalized) || /each/.test(normalized)) {
-      intentScores.set(NLIntent.PROJECTION, (intentScores.get(NLIntent.PROJECTION) ?? 0) + 2);
+      credit(NLIntent.PROJECTION, 2);
     }
     // COLLECTION boost if collection-specific keywords present
     if (/isempty|\.isEmpty|列表|数组|集合/.test(normalized)) {
-      intentScores.set(NLIntent.COLLECTION, (intentScores.get(NLIntent.COLLECTION) ?? 0) + 1);
+      credit(NLIntent.COLLECTION, 1);
     }
     // A recognised null/emptiness predicate outranks the generic negation and
     // boolean keywords ("非", "不是", "is", "not") that also fire on these
     // phrases. Without it "remark is not empty" is read as a boolean property
     // and "备注非空" as a logical negation.
     if (detectNullPredicate(normalized)) {
-      intentScores.set(NLIntent.NULL_CHECK, (intentScores.get(NLIntent.NULL_CHECK) ?? 0) + 2);
+      credit(NLIntent.NULL_CHECK, 2);
     }
 
     // Step 2: Entity extraction

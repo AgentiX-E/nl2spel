@@ -410,7 +410,7 @@ describe('PatternMatcher', () => {
     it('items is empty', () => {
       const r = createMatcher().match('items is empty');
       expect(r.matched).toBe(true);
-      expect(r.spel).toBe('#items == null');
+      expect(r.spel).toBe('#items.isEmpty()');
     });
 
     it('列表没有数据', () => {
@@ -428,7 +428,7 @@ describe('PatternMatcher', () => {
     it('items is not empty', () => {
       const r = createMatcher().match('items is not empty');
       expect(r.matched).toBe(true);
-      expect(r.spel).toBe('#items != null');
+      expect(r.spel).toBe('!#items.isEmpty()');
     });
 
     it('数组长度大于3', () => {

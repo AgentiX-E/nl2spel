@@ -66,8 +66,8 @@ export class ChineseNumberParser {
         // Digit character
         current = digit;
       } else {
-        const unit = this.UNITS[ch];
-        if (unit === undefined) continue;
+        // Every character accepted by isChineseNumber is a digit or a unit.
+        const unit = this.UNITS[ch]!;
 
         if (unit >= 10000) {
           // Hundreds-millions/ten-thousands segment: section has accumulated values below
