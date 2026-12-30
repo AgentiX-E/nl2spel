@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "typeRoots": ["../../node_modules/@types"],
+    "paths": {
+      "@agentix-e/nl2spel": ["../../packages/nl2spel/dist/index.d.ts"],
+      "@agentix-e/nl2spel-otel": ["../../packages/nl2spel-otel/dist/index.d.ts"],
+      "@agentix-e/nl2spel-openai": ["../../packages/nl2spel-openai/dist/index.d.ts"],
+      "@agentix-e/spel-ts": [
+        "../../packages/nl2spel/node_modules/@agentix-e/spel-ts/dist/index.d.ts"
+      ],
+      "@agentix-e/microglia": ["../../microglia/packages/microglia/dist/index.d.ts"],
+      "@agentix-e/microglia/memory": [
+        "../../microglia/packages/microglia/dist/memory/index.d.ts"
+      ],
+      "@agentix-e/microglia/memory/node": [
+        "../../microglia/packages/microglia/dist/memory/node.d.ts"
+      ]
+    }
+  },
+  "files": ["calibrate-schema.ts"]
+}
