@@ -230,6 +230,40 @@ is a deliberate choice, not a gap.
 | `debug` | `false` | Attaches `debugInfo` (pattern, intent, template, provider, corrections) |
 | `contextSchema` / `context` | — | Supplies a schema directly or extracts one from a plain object |
 
+## Provider request options
+
+Pass these to `provider.generate(prompt, options)` when calling a provider
+directly (the engine's LLM layer does not expose them per call):
+
+| Option | Default | Effect |
+|---|---|---|
+| `temperature` | `0.1` | Sampling temperature |
+| `maxTokens` | `512` | Maximum output tokens |
+| `topP` | `0.9` | Nucleus sampling |
+| `stopSequences` | — | Stop sequences (OpenAI-compatible providers) |
+| `model` | provider default | Model override for one request |
+| `timeout` | `30000` ms | Per-attempt timeout; a hung request rejects with a timeout message |
+| `maxRetries` | OpenAI `2`, WebLLM `0` | Retry count for transient failures |
+| `retryDelayMs` | `1000` | Base delay between retries (linear backoff) |
+
+The two providers follow the same contract, checked by
+`providerContractChecks` in `@agentix-e/nl2spel`: retries cover transport errors,
+408, 429 and 5xx responses on OpenAI-compatible endpoints and engine failures on
+WebLLM (only when `maxRetries` is raised; local retries are off by default), while
+permanent errors such as a 401 fail immediately. Error messages redact the
+configured API key.
+
+## Evaluating the generated expression
+
+Generation is not evaluation. NL2SpEL returns SpEL source text; deciding whether
+it is safe to evaluate is the caller's responsibility, and
+`ValidationPipeline` is a syntax and reference check, not a sandbox. Treat a
+generated expression as untrusted input: validate it against a schema, bound its
+length, and evaluate it with `SimpleEvaluationContext` in read-only data-binding
+mode — never with `StandardEvaluationContext`. The full checklist, including
+AST allowlisting, evaluation limits and the Spring advisory identifiers, is in
+[the security guide](./security.md).
+
 ## Known limitations
 
 - **A verb phrase with no pattern is refused.** `订单已确认` has no pattern, so a

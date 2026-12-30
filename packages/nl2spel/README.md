@@ -2,7 +2,7 @@
 
 > Natural Language → SpEL Core Engine
 >
-> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1164 tests · Chinese & English
+> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1205 tests · Chinese & English
 
 [![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
@@ -32,6 +32,7 @@ import {
   SchemaFormatter,      // Schema formatting
   ChineseNumberParser,  // Chinese number parsing
   ProviderRegistry,     // Provider registration management
+  providerContractChecks, // Shared LLMProvider conformance suite
 } from '@agentix-e/nl2spel';
 ```
 
@@ -83,10 +84,15 @@ target is missed.
 
 ## Verification
 
-- 1164 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
+- 1205 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
   lines) for the package and for every source file.
 - Offline evaluation harness: `pnpm --filter @agentix-e/nl2spel run eval` checks
   93 corpus cases plus 24 perturbations against a committed baseline.
+- `providerContractChecks` gives provider authors the same nine timeout, retry,
+  streaming and credential-redaction checks the bundled providers pass.
+
+Generated expressions are text, not a verdict on safety: see
+[the security guide](../../docs/security.md) before evaluating one.
 
 ## License
 

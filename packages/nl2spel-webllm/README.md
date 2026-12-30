@@ -48,7 +48,13 @@ const result = await engine.generate('amount > 1000');
 ```
 
 `generateStream()` yields the complete result as a single chunk; WebLLM's
-streaming API is not wired into this provider.
+streaming API is not wired into this provider. `generate()` honours `timeout`
+(default 30000 ms) and rejects a hanging engine call with a timeout message;
+`maxRetries` defaults to 0 because repeating local inference is expensive, and
+when it is raised, failed engine calls are retried with a linear `retryDelayMs`
+delay. The package passes the shared `providerContractChecks` suite from
+`@agentix-e/nl2spel` with only the engine boundary stubbed, and its 92 tests
+include real GBNF grammar generation.
 
 ## GBNF Grammar Constraints
 

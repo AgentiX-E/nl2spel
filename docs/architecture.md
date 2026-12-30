@@ -171,13 +171,42 @@ caller supplies the evaluator.
 | Goal | How |
 |---|---|
 | Add a rule pattern | `engine.registerPattern(pattern)` — see `PatternDefinition`; a pattern's `examples` are checked against it by the contract suite |
-| Add an LLM provider | `engine.registerProvider(provider)` — implement `LLMProvider` |
+| Add an LLM provider | `engine.registerProvider(provider)` — implement `LLMProvider`, then run `providerContractChecks` against it |
 | Enable parse-level validation | `engine.setSpelEvaluator(evaluator)` — `SpelEvaluatorAdapter` wraps `@agentix-e/spel-ts` |
 | Supply schema context | `options.contextSchema`, or `options.context` with a plain object |
 | Choose the field policy | `new PatternMatcher(patterns, { fieldPolicy })` |
 | Cap LLM use | `options.offlineOnly`, or `config.patternMinConfidence` / `templateMinConfidence` |
 | Control safety per call | `options.enableValidation`, `options.enableSelfCorrection`, `options.minConfidence`, `options.preferredProvider` |
 | Inspect a decision | `options.debug` (`GenerateResult.debugInfo`) or `engine.explain(nl)` |
+
+## Provider conformance
+
+`LLMProvider` is both the plug-in point and a behavioural contract. The core
+exports `providerContractChecks(harness)`: a list of named checks over a scripted
+backend (`{kind:'text'}`, `{kind:'error', transient}`, `{kind:'hang'}`). A test
+harness supplies the provider under test, an unconfigured instance, a prompt, the
+credentials configured on it, and the outcome queue. Both bundled providers run
+the same nine checks:
+
+1. a complete capability declaration;
+2. `isAvailable()` is boolean, stable, true when configured and false without
+   credentials;
+3. `generate()` trims output and returns the provider name, a model, non-negative
+   usage and latency, and a valid finish reason;
+4. a transient failure is retried and succeeds on the next attempt;
+5. the retry loop stops after `maxRetries`;
+6. an error message never contains a configured credential;
+7. the timeout rejects promptly and explains the timeout;
+8. `generateStream()` yields cumulative `accumulated` text and only the final
+   chunk sets `done`;
+9. a failed stream rejects without leaking credentials.
+
+The OpenAI-compatible test drives a real local HTTP server, so timeouts abort a
+real socket and streaming goes through SSE framing. The WebLLM test stubs only the
+WebLLM engine boundary; the provider's timeout/retry loop and its GBNF grammar
+generation are real. Each package's own suite additionally covers its
+backend-specific error mapping. `docs/security.md` describes the evaluation-side
+boundary that the library cannot enforce for the caller.
 
 ## Testing
 
@@ -199,4 +228,4 @@ All three are needed. A pattern can satisfy its isolated contract and still neve
 be reached, because a higher-priority pattern claims the input first; and a suite
 can pass on exact strings while a semantically equivalent rewrite is still correct.
 Coverage is gated at ≥ 95% per dimension for every package and for each source
-file, with the evaluation harness included in the measurement.
+file, with the evaluation harness and the contract kit included in the measurement.

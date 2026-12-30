@@ -68,16 +68,16 @@ GBNF grammars are generated for engines that accept llama.cpp grammar constraint
 
 | Package | Description | Tests | Runtime dependencies |
 |---|---|---|---|
-| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1164 | `@agentix-e/spel-ts` ^2.0.2 |
-| [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 62 (+16 optional live integration tests) | peer `@agentix-e/nl2spel` |
-| [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 79 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
+| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1205 | `@agentix-e/spel-ts` ^2.0.2 |
+| [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 80 (+17 optional live integration tests) | peer `@agentix-e/nl2spel` |
+| [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 92 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
 
 All test counts are the numbers reported by `pnpm -r run test` on the current tree. None of the packages has been published to npm yet.
 
 - [API Documentation](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 - [Coverage Report](https://agentix-e.github.io/nl2spel/coverage/)
 - [Performance Benchmark](https://agentix-e.github.io/nl2spel/benchmark/)
-- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md)
+- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md) · [Security guide](./docs/security.md)
 
 ## Quick Start
 
@@ -180,10 +180,11 @@ missed:
 
 | Gate | Current status |
 |---|---|
-| `@agentix-e/nl2spel` tests | 1164 passing |
-| `@agentix-e/nl2spel-webllm` tests | 79 passing |
-| `@agentix-e/nl2spel-openai` tests | 62 passing, 16 optional live-API tests skipped without `DEEPSEEK_API_KEY` |
+| `@agentix-e/nl2spel` tests | 1205 passing |
+| `@agentix-e/nl2spel-webllm` tests | 92 passing |
+| `@agentix-e/nl2spel-openai` tests | 80 passing, 17 optional live-API tests skipped without `DEEPSEEK_API_KEY` (the CI runner injects it, so all 97 run there) |
 | Coverage thresholds (statements / branches / functions / lines) | ≥ 95% in every package, every source file and every dimension |
+| Provider conformance | Both provider packages pass the same 9-check `providerContractChecks` suite (availability, response shape, retry, retry limit, credential redaction, timeout, streaming, stream errors) |
 | Offline evaluation harness | 93 corpus cases + 24 perturbation cases, 100% exact/semantic/refusal/selective accuracy, no regressions against the committed baseline |
 | Dependency audit | `pnpm audit` reports no known vulnerabilities |
 
@@ -204,6 +205,36 @@ pnpm --filter @agentix-e/nl2spel run eval:update   # rewrite the baseline after 
 ```
 
 CI runs `run eval` on every push, so a rule regression cannot land silently.
+
+### Provider conformance
+
+`providerContractChecks(harness)` is exported from `@agentix-e/nl2spel` so every
+`LLMProvider` — the two bundled ones and any provider you add — can be held to the
+same behaviour:
+
+- availability resolves to a boolean and is false when no credential is configured;
+- `generate` returns trimmed text, the provider's own name and non-negative usage
+  and latency numbers;
+- transient failures are retried up to `maxRetries`, permanent ones stop
+  immediately, and the timeout rejects promptly with an explanatory message;
+- a configured API key never appears in an error message, even when the backend
+  echoes it;
+- `generateStream` yields cumulative `accumulated` text and a single final `done`
+  chunk, and a failed stream rejects without leaking credentials.
+
+The OpenAI-compatible package runs the suite against a local HTTP fixture (real
+sockets, SSE framing and aborts), and the WebLLM package runs it against an engine
+stub while keeping its timeout/retry loop and GBNF grammar generation real. CI also
+injects `DEEPSEEK_API_KEY` into the OpenAI integration suite (17 live tests).
+
+## Security: evaluating generated expressions
+
+NL2SpEL generates expression text; it never evaluates it. A generated expression
+is untrusted input until you validate it and evaluate it inside a restricted
+context. The [security guide](./docs/security.md) covers the boundary, the
+`SimpleEvaluationContext` configuration Spring recommends, size limits, AST
+allowlisting, avoiding template concatenation, and the Spring advisories that
+touch SpEL evaluation by CVE identifier.
 
 ## FAQ
 

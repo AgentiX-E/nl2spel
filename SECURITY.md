@@ -49,8 +49,11 @@ handing it to a model provider:
 **Out of scope.** The quality, safety or factual accuracy of what a model returns is not a
 vulnerability of this library. Neither is the caller's decision to evaluate a generated expression
 without validating it: the library ships `ValidationPipeline` for that purpose, and whether to use
-it is the caller's call. A model provider being unavailable, rate-limiting a caller or repricing
-its API is equally out of scope.
+it is the caller's call. How to evaluate a generated expression safely — context choice,
+evaluation limits, AST allowlisting and the Spring advisories that touch SpEL — is covered in
+[`docs/security.md`](docs/security.md); following or not following that guide is not a
+vulnerability in this repository. A model provider being unavailable, rate-limiting a caller or
+repricing its API is equally out of scope.
 
 **Tracked, but not reported as a security issue.** An advisory in a `devDependency` that cannot
 reach a published artifact. Those are covered by Dependabot and fixed on a schedule.
@@ -62,5 +65,10 @@ reach a published artifact. Those are covered by Dependabot and fixed on a sched
   this repository and therefore not something the text above can promise.
 - **CodeQL** analysis on push, on pull requests and weekly, with the repository's ruleset refusing
   a merge while a medium-or-higher alert is open.
+- **Shared provider contract suite** run against both provider packages, asserting timeout,
+  retry, streaming and error-redaction behaviour, including that a configured API key never
+  appears in a thrown error.
+- **Offline evaluation gate** on every push, comparing the corpus and perturbation metrics
+  against a committed baseline and failing on regression.
 - The `master` branch cannot be force-pushed or deleted, and requires signed commits and one
   approving review.

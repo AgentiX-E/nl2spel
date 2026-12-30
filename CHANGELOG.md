@@ -44,6 +44,32 @@ All notable changes to the NL2SpEL project.
   particles (`吗`/`呢`/`吧`/`啊`/`呀`/`嘛`) are stripped before matching.
 - **Per-file coverage gate.** Every source file — not just each package — meets
   ≥ 95% statements, branches, functions and lines.
+- **Shared provider conformance suite (`providerContractChecks`).** A scripted
+  harness plus nine checks — capability declaration, availability, response
+  shape, retry on transient failure, `maxRetries` limit, credential redaction,
+  timeout, cumulative streaming and failed-stream rejection. Both provider
+  packages run the same suite; OpenAI against a local HTTP fixture, WebLLM with
+  only its engine boundary stubbed. The OpenAI live suite gained an end-to-end
+  smoke through the real `PromptBuilder` and `ValidationPipeline`.
+- **Security consumption guide (`docs/security.md`).** Generation is not
+  evaluation: validation is not a sandbox, `StandardEvaluationContext` must not
+  see untrusted expressions, and the guide covers `SimpleEvaluationContext` in
+  read-only data-binding mode, length limits, AST allowlisting, avoiding
+  template concatenation and the Spring advisories that touch SpEL evaluation
+  (cross-linked by CVE identifier). `SECURITY.md` now points to it and records
+  the provider contract and evaluation gates as automated controls.
+
+### Changed
+
+- **`LLMGenerateOptions.retryDelayMs`** sets the base delay between retry
+  attempts (default 1000 ms). OpenAI retries now use the same linear backoff as
+  the shared contract expects; WebLLM honours `timeout`, `maxRetries` (default 0
+  for local inference) and `retryDelayMs` instead of ignoring them.
+- **Provider errors are actionable and redacted.** A timeout now rejects with
+  `Request timed out after <n>ms` instead of a bare abort, and both providers
+  normalise non-`Error` rejections into an `Error`. The OpenAI-compatible
+  provider replaces the configured API key with `[REDACTED]` anywhere a backend
+  or transport error echoes it, including streaming failures.
 
 ### Fixed
 
@@ -74,6 +100,9 @@ All notable changes to the NL2SpEL project.
 - **GBNF generator.** `restrictTo: 'number' | 'string'` now selects the matching
   root rule, and the hard-coded identifier vocabulary is gone: only identifiers
   declared by the schema are injected.
+- **Tail punctuation trimming is linear time.** The clause splitter's trailing
+  separator scan is now a character loop instead of a regex, removing the
+  polynomial-backtracking path CodeQL flagged as `js/polynomial-redos`.
 - **Range template/pattern parity** and stale documentation claims across
   `README.md`, `docs/architecture.md`, `docs/user-guide.md`, package READMEs and
   the CI landing page.

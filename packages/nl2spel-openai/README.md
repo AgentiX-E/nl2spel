@@ -2,7 +2,7 @@
 
 > OpenAI-compatible LLM Provider for @agentix-e/nl2spel
 >
-> 7 preset providers · Custom API support · Streaming output · 62 tests (+16 optional live integration tests)
+> 7 preset providers · Custom API support · Streaming output · 80 tests (+17 optional live integration tests)
 
 [![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel-openai/)
@@ -75,7 +75,18 @@ const result = await engine.generate('一个需要理解的复杂规则', {
 ```
 
 Non-retryable HTTP errors (for example 401) fail immediately; transport errors,
-408, 429 and 5xx responses are retried up to `maxRetries` (default 2).
+408, 429 and 5xx responses are retried up to `maxRetries` (default 2). A request
+that exceeds `timeout` (default 30000 ms) is aborted and rejected with a timeout
+message, and `retryDelayMs` (default 1000) sets the base delay between attempts.
+Error messages redact the configured API key even when a backend echoes it.
+
+The package passes the shared `providerContractChecks` suite from
+`@agentix-e/nl2spel` against a local HTTP fixture, so timeouts abort real sockets
+and streaming exercises SSE framing. When `DEEPSEEK_API_KEY` is present, 17 live
+DeepSeek integration tests also run (CI injects the organisation secret).
+
+See [the security guide](../../docs/security.md) for how to evaluate a generated
+expression safely.
 
 ## License
 
