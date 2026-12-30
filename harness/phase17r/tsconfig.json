@@ -26,5 +26,10 @@
       ]
     }
   },
-  "files": ["calibrate-schema.ts"]
+  "files": [
+    "calibrate-schema.ts",
+    "phase17r-protocol.ts",
+    "run-paired-live.ts",
+    "../phase17/adapter.ts"
+  ]
 }
