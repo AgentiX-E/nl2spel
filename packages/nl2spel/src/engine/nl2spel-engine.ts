@@ -17,6 +17,9 @@ import { IntentClassifier } from '../template/intent-classifier.js';
 import type { IntentResult } from '../template/intent-classifier.js';
 import { ContextExtractor } from '../context/context-extractor.js';
 import type { ContextSchema, SpelEvaluator } from '@agentix-e/spel-ts';
+import { eventBase, serializeError } from '../extensions/events.js';
+import type { ExtensionSession } from '../extensions/runner.js';
+import type { GenerationFailedStage, TelemetryContext } from '../extensions/types.js';
 
 export interface GenerateOptions {
   /** Context Schema (optional) */
@@ -54,6 +57,13 @@ export interface GenerateOptions {
 
   /** Whether to return debug information */
   debug?: boolean;
+
+  /**
+   * Per-call telemetry: `attributes` for spans/logs (high cardinality allowed),
+   * `dimensions` for metrics (low cardinality). A configured value also turns on
+   * request-id generation for this call.
+   */
+  telemetry?: TelemetryContext;
 }
 
 export interface GenerateResult {
@@ -175,40 +185,100 @@ export class NL2SpelEngine {
    */
   public async generate(nl: string, options: GenerateOptions = {}): Promise<GenerateResult> {
     const startTime = Date.now();
+    const session = this.router.createExtensionSession(nl, options.telemetry);
+    let stage: GenerationFailedStage = 'route';
 
-    // Build ContextSchema — priority: explicit > evaluator > raw context
-    let contextSchema = options.contextSchema;
-    if (!contextSchema && this.evaluatorInstance) {
-      const schema = await Promise.resolve(this.evaluatorInstance.getContextSchema());
-      if (schema) contextSchema = schema;
-    }
-    if (!contextSchema && options.context) {
-      const extractor = new ContextExtractor();
-      contextSchema = extractor.extract(options.context);
-    }
+    try {
+      // Build ContextSchema — priority: explicit > evaluator > raw context
+      let contextSchema = options.contextSchema;
+      if (!contextSchema && this.evaluatorInstance) {
+        const schema = await Promise.resolve(this.evaluatorInstance.getContextSchema());
+        if (schema) contextSchema = schema;
+      }
+      if (!contextSchema && options.context) {
+        const extractor = new ContextExtractor();
+        contextSchema = extractor.extract(options.context);
+      }
 
-    // Offline mode
-    if (options.offlineOnly) {
-      return this.generateOffline(nl, contextSchema, options, startTime);
-    }
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'generation.start',
+          input: nl,
+          options: {
+            offlineOnly: options.offlineOnly ?? false,
+            enableValidation: options.enableValidation ?? true,
+            enableSelfCorrection: options.enableSelfCorrection,
+            language: options.language,
+            contextSchemaProvided: contextSchema !== undefined,
+          },
+        });
+      }
 
-    // Route generation
-    const result = await this.router.generate(nl, contextSchema, options.preferredProvider, {
-      enableValidation: options.enableValidation,
-      enableSelfCorrection: options.enableSelfCorrection,
-      language: options.language,
+      // Offline mode
+      if (options.offlineOnly) {
+        stage = 'offline';
+        const offlineResult = await this.generateOffline(
+          nl,
+          contextSchema,
+          options,
+          startTime,
+          session,
+        );
+        await this.emitCompleted(session, offlineResult);
+        return offlineResult;
+      }
+
+      // Route generation
+      const result = await this.router.generate(nl, contextSchema, options.preferredProvider, {
+        enableValidation: options.enableValidation,
+        enableSelfCorrection: options.enableSelfCorrection,
+        language: options.language,
+        session: session ?? undefined,
+      });
+
+      stage = 'finalize';
+      const finalized = this.finalize(
+        nl,
+        result.expression,
+        result.strategy,
+        result.confidence,
+        result.metadata,
+        options,
+        startTime,
+        contextSchema,
+      );
+      await this.emitCompleted(session, finalized);
+      return finalized;
+    } catch (error) {
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'generation.failed',
+          stage,
+          error: serializeError(error),
+        });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Emit the completion event for a finalized result.
+   */
+  private async emitCompleted(
+    session: ExtensionSession | null,
+    result: GenerateResult,
+  ): Promise<void> {
+    if (!session) return;
+    await session.emit({
+      ...eventBase(session.requestId),
+      type: 'generation.completed',
+      expression: result.expression,
+      strategy: result.strategy,
+      confidence: result.confidence,
+      latencyMs: result.latencyMs,
     });
-
-    return this.finalize(
-      nl,
-      result.expression,
-      result.strategy,
-      result.confidence,
-      result.metadata,
-      options,
-      startTime,
-      contextSchema,
-    );
   }
 
   /**
@@ -219,6 +289,7 @@ export class NL2SpelEngine {
     contextSchema: ContextSchema | undefined,
     options: GenerateOptions,
     startTime: number,
+    session: ExtensionSession | null,
   ): Promise<GenerateResult> {
     const patternMatcher = this.router.getPatternMatcher();
     const patternResult = patternMatcher.match(nl);
@@ -241,6 +312,16 @@ export class NL2SpelEngine {
       // rather than returning a partial rule.
       const decomposition = this.router.decomposeClauses(nl);
       if (decomposition) {
+        if (session) {
+          await session.emit({
+            ...eventBase(session.requestId),
+            type: 'layer.decomposition',
+            compound: true,
+            clauseCount: decomposition.clauses.length,
+            accepted: true,
+            confidence: decomposition.confidence,
+          });
+        }
         return this.finalize(
           nl,
           decomposition.expression,
@@ -271,6 +352,16 @@ export class NL2SpelEngine {
         }
         expression = regrouped;
       }
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'layer.pattern',
+          matched: true,
+          accepted: true,
+          ...(patternResult.pattern ? { patternId: patternResult.pattern.id } : {}),
+          confidence: patternResult.confidence,
+        });
+      }
       return this.finalize(
         nl,
         expression,
@@ -281,6 +372,17 @@ export class NL2SpelEngine {
         startTime,
         contextSchema,
       );
+    }
+
+    if (session) {
+      await session.emit({
+        ...eventBase(session.requestId),
+        type: 'layer.pattern',
+        matched: patternResult.matched,
+        accepted: false,
+        ...(patternResult.pattern ? { patternId: patternResult.pattern.id } : {}),
+        ...(patternResult.matched ? { confidence: patternResult.confidence } : {}),
+      });
     }
 
     const classifier = new IntentClassifier();
@@ -296,6 +398,17 @@ export class NL2SpelEngine {
       templateResult.unfilledSlots.length === 0 &&
       templateResult.confidence >= templateMinConfidence
     ) {
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'layer.template',
+          matched: true,
+          accepted: true,
+          templateName: templateResult.templateName,
+          confidence: templateResult.confidence,
+          unfilledSlots: 0,
+        });
+      }
       return this.finalize(
         nl,
         templateResult.expression,
@@ -310,6 +423,22 @@ export class NL2SpelEngine {
         startTime,
         contextSchema,
       );
+    }
+
+    if (session) {
+      await session.emit({
+        ...eventBase(session.requestId),
+        type: 'layer.template',
+        matched: templateResult !== null,
+        accepted: false,
+        ...(templateResult
+          ? {
+              templateName: templateResult.templateName,
+              confidence: templateResult.confidence,
+              unfilledSlots: templateResult.unfilledSlots.length,
+            }
+          : {}),
+      });
     }
 
     throw new Error('Cannot generate expression offline: no pattern or template matched.');

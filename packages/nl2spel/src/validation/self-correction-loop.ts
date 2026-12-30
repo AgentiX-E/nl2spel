@@ -1,5 +1,6 @@
 import type { LLMPrompt, LLMResponse } from '../provider/llm-provider.js';
 import { ValidationPipeline } from './validation-pipeline.js';
+import type { ValidationError, ValidationResult } from './validation-pipeline.js';
 import { AutoFixer } from './auto-fixer.js';
 import type { ContextSchema } from '@agentix-e/spel-ts';
 
@@ -42,6 +43,44 @@ export interface SelfCorrectionConfig {
   enableAutoFix?: boolean;
 }
 
+/** A validation result observed while the correction loop runs. */
+export interface SelfCorrectionValidationSample {
+  /** 0 for the initial output (and its AutoFix retry), 1..N for corrections. */
+  readonly attempt: number;
+  readonly origin: 'initial' | 'correction';
+  readonly expression: string;
+  readonly result: ValidationResult;
+}
+
+/** The inputs available when a correction prompt has been built. */
+export interface SelfCorrectionPromptSample {
+  readonly attempt: number;
+  readonly prompt: LLMPrompt;
+  readonly previousOutput: string;
+  readonly validationErrors: readonly ValidationError[];
+}
+
+/**
+ * Optional observers for the correction loop. Both callbacks are fail-open:
+ * a throwing observer never changes the correction outcome.
+ */
+export interface SelfCorrectionHooks {
+  onValidation?(sample: SelfCorrectionValidationSample): void | Promise<void>;
+  enrichPrompt?(sample: SelfCorrectionPromptSample): LLMPrompt | Promise<LLMPrompt>;
+}
+
+async function notifyValidation(
+  hooks: SelfCorrectionHooks | undefined,
+  sample: SelfCorrectionValidationSample,
+): Promise<void> {
+  if (!hooks?.onValidation) return;
+  try {
+    await hooks.onValidation(sample);
+  } catch {
+    // Observer failures never affect correction.
+  }
+}
+
 export class SelfCorrectionLoop {
   private readonly pipeline: ValidationPipeline;
   private readonly autoFixer: AutoFixer;
@@ -67,8 +106,9 @@ export class SelfCorrectionLoop {
   public async correct(
     expression: string,
     contextSchema: ContextSchema,
-    generateFn: (prompt: LLMPrompt) => Promise<LLMResponse>,
+    generateFn: (prompt: LLMPrompt, attempt: number) => Promise<LLMResponse>,
     originalPrompt: LLMPrompt,
+    hooks?: SelfCorrectionHooks,
   ): Promise<SelfCorrectionResult> {
     const startTime = Date.now();
     const corrections: CorrectionLog[] = [];
@@ -77,6 +117,12 @@ export class SelfCorrectionLoop {
 
     // Attempt 0: directly validate original output
     const initialResult = await this.pipeline.validate(currentExpression, contextSchema);
+    await notifyValidation(hooks, {
+      attempt: 0,
+      origin: 'initial',
+      expression: currentExpression,
+      result: initialResult,
+    });
 
     if (initialResult.valid) {
       return {
@@ -97,6 +143,12 @@ export class SelfCorrectionLoop {
 
         // Validate AutoFix result
         const afterFix = await this.pipeline.validate(currentExpression, contextSchema);
+        await notifyValidation(hooks, {
+          attempt: 0,
+          origin: 'initial',
+          expression: currentExpression,
+          result: afterFix,
+        });
 
         corrections.push({
           attempt: 0,
@@ -132,7 +184,7 @@ export class SelfCorrectionLoop {
         .map((e) => `- [${e.code}] ${e.message}`)
         .join('\n');
 
-      const correctionPrompt: LLMPrompt = {
+      let correctionPrompt: LLMPrompt = {
         ...originalPrompt,
         user: [
           originalPrompt.user,
@@ -146,8 +198,21 @@ export class SelfCorrectionLoop {
         ].join('\n'),
       };
 
+      if (hooks?.enrichPrompt) {
+        try {
+          correctionPrompt = await hooks.enrichPrompt({
+            attempt,
+            prompt: correctionPrompt,
+            previousOutput: currentExpression,
+            validationErrors: lastValidation.errors,
+          });
+        } catch {
+          // Observer failures never affect correction.
+        }
+      }
+
       try {
-        const response = await generateFn(correctionPrompt);
+        const response = await generateFn(correctionPrompt, attempt);
         currentExpression = response.text.trim();
 
         // Apply AutoFix again
@@ -159,6 +224,12 @@ export class SelfCorrectionLoop {
         }
 
         const currentValidation = await this.pipeline.validate(currentExpression, contextSchema);
+        await notifyValidation(hooks, {
+          attempt,
+          origin: 'correction',
+          expression: currentExpression,
+          result: currentValidation,
+        });
 
         corrections.push({
           attempt,

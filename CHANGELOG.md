@@ -4,6 +4,10 @@ All notable changes to the NL2SpEL project.
 
 ## [Unreleased]
 
+### Added
+
+- **Extension contract and telemetry context (zero-dependency).** `new NL2SpelEngine({ extensions, telemetry })` accepts lifecycle `hooks`, append-only `promptEnrichers`, onion `llmMiddleware` and an `onDiagnostic` sink; `generate()` accepts per-call `telemetry` with `requestId`, span/log `attributes` and metric `dimensions`. Hooks are awaited in registration order and emit a typed union (`schemaVersion: 1`) covering generation start, layer decisions, validation, prompt enrichment, LLM calls, self-correction and completion or failure; all extensions fail open and never change a result or error. Reserved telemetry names (`nl2spel.*`, `gen_ai.*`, `error.type`, `exception.*`), invalid keys and values over the documented limits are dropped with a diagnostic. Without extensions or telemetry no session, request id or event object is created. See `docs/extensions.md`.
+
 ## [1.5.0] — 2026-12-30
 
 ### Added

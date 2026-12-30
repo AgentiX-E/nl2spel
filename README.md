@@ -77,7 +77,7 @@ All test counts are the numbers reported by `pnpm -r run test` on the current tr
 - [API Documentation](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 - [Coverage Report](https://agentix-e.github.io/nl2spel/coverage/)
 - [Performance Benchmark](https://agentix-e.github.io/nl2spel/benchmark/)
-- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md) · [Security guide](./docs/security.md)
+- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md) · [Extensions & telemetry](./docs/extensions.md) · [Security guide](./docs/security.md)
 
 ## Quick Start
 
@@ -162,6 +162,7 @@ const { debugInfo } = await engine.generate('amount > 1000', { debug: true });
 | `language` | auto | `'zh'` or `'en'` prompt variant |
 | `debug` | `false` | Attach `debugInfo` to the result |
 | `contextSchema` / `context` | — | Supply schema directly or extract it from a plain object |
+| `telemetry` | — | Per-call `requestId`, span/log `attributes` and metric `dimensions` (see [Extensions & telemetry](./docs/extensions.md)) |
 
 ## Performance SLO
 

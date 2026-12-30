@@ -39,6 +39,10 @@ import {
 `@agentix-e/spel-ts` is a runtime dependency: the validation pipeline uses its
 tokenizer for structural checks and literal boundaries.
 
+## Extensions
+
+Lifecycle hooks, append-only prompt enrichment, LLM call middleware and a per-call telemetry context (`requestId`, span/log `attributes`, metric `dimensions`) are available without adding a dependency. All extensions are fail-open and cost nothing when unused; see the [Extensibility & telemetry guide](../../docs/extensions.md).
+
 ## Architecture
 
 ```

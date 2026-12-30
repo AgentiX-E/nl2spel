@@ -178,6 +178,7 @@ caller supplies the evaluator.
 | Cap LLM use | `options.offlineOnly`, or `config.patternMinConfidence` / `templateMinConfidence` |
 | Control safety per call | `options.enableValidation`, `options.enableSelfCorrection`, `options.minConfidence`, `options.preferredProvider` |
 | Inspect a decision | `options.debug` (`GenerateResult.debugInfo`) or `engine.explain(nl)` |
+| Observe or enrich generation | `config.extensions` (hooks, prompt enrichers, LLM middleware, diagnostics) and `options.telemetry` — see [Extensions & telemetry](./extensions.md) |
 
 ## Provider conformance
 

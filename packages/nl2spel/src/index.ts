@@ -82,7 +82,71 @@ export type {
   SelfCorrectionResult,
   CorrectionLog,
   SelfCorrectionConfig,
+  SelfCorrectionHooks,
+  SelfCorrectionValidationSample,
+  SelfCorrectionPromptSample,
 } from './validation/self-correction-loop.js';
+
+// Extensions (zero-dependency observation, prompt enrichment and LLM middleware)
+export { ExtensionRunner, ExtensionSession } from './extensions/runner.js';
+export type {
+  PromptEnrichmentInput,
+  PromptEnrichmentResult,
+  AppliedEnricher,
+  SkippedEnricher,
+  SkippedEnricherReason,
+  ProviderCallRequest,
+} from './extensions/runner.js';
+export {
+  generateRequestId,
+  sanitizeTelemetry,
+  isReservedTelemetryKey,
+  isTelemetryValue,
+  resolveTelemetry,
+  MAX_TELEMETRY_ATTRIBUTES,
+  MAX_TELEMETRY_DIMENSIONS,
+  MAX_TELEMETRY_KEY_LENGTH,
+  MAX_TELEMETRY_STRING_LENGTH,
+} from './extensions/telemetry.js';
+export type {
+  TelemetrySanitizeIssue,
+  TelemetryIssueReason,
+  TelemetrySanitizeResult,
+  TelemetryScope,
+} from './extensions/telemetry.js';
+export type {
+  TelemetryValue,
+  TelemetryContext,
+  TelemetryConfig,
+  ResolvedTelemetry,
+  ExtensionDiagnosticKind,
+  ExtensionDiagnostic,
+  ExtensionDiagnosticHandler,
+  GenerationEventBase,
+  GenerationStartEvent,
+  LayerPatternEvent,
+  LayerDecompositionEvent,
+  LayerTemplateEvent,
+  LayerLlmEvent,
+  ValidationOrigin,
+  ValidationCompletedEvent,
+  PromptEnrichedEvent,
+  LlmCallEvent,
+  SelfCorrectionCompletedEvent,
+  GenerationCompletedEvent,
+  GenerationFailedStage,
+  GenerationFailedEvent,
+  GenerationEvent,
+  GenerationContext,
+  GenerationHooks,
+  PromptEnrichmentContext,
+  PromptPatch,
+  PromptEnricher,
+  LLMCallContext,
+  LLMCallMiddleware,
+  GenerationExtensions,
+  ExtensionConfig,
+} from './extensions/types.js';
 
 // Strategy Router (Layer 2)
 export { StrategyRouter } from './strategy/strategy-router.js';

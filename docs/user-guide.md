@@ -229,6 +229,7 @@ is a deliberate choice, not a gap.
 | `language` | auto | Selects the `zh` or `en` prompt variant |
 | `debug` | `false` | Attaches `debugInfo` (pattern, intent, template, provider, corrections) |
 | `contextSchema` / `context` | — | Supplies a schema directly or extracts one from a plain object |
+| `telemetry` | — | Per-call `requestId`, span/log `attributes` and metric `dimensions`; see [Extensions & telemetry](./extensions.md) |
 
 ## Provider request options
 

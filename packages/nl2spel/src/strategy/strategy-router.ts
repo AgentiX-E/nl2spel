@@ -14,9 +14,19 @@ import type { TemplateResult } from '../template/template-engine.js';
 import { PromptBuilder } from '../template/prompts/prompt-builder.js';
 import { ProviderRegistry } from '../provider/provider-registry.js';
 import type { ContextSchema, SpelEvaluator } from '@agentix-e/spel-ts';
+import type {
+  LLMGenerateOptions,
+  LLMPrompt,
+  LLMProvider,
+  LLMResponse,
+} from '../provider/llm-provider.js';
 import { ValidationPipeline } from '../validation/validation-pipeline.js';
 import { AutoFixer } from '../validation/auto-fixer.js';
 import { SelfCorrectionLoop } from '../validation/self-correction-loop.js';
+import type { SelfCorrectionHooks } from '../validation/self-correction-loop.js';
+import { ExtensionRunner, type ExtensionSession } from '../extensions/runner.js';
+import { eventBase } from '../extensions/events.js';
+import type { ExtensionConfig, TelemetryConfig, TelemetryContext } from '../extensions/types.js';
 
 export type StrategyType = 'pattern' | 'template' | 'llm-api' | 'llm-fallback' | 'none';
 
@@ -89,6 +99,10 @@ export interface StrategyRouterConfig {
   enableSelfCorrection?: boolean;
   /** Maximum Self-Correction attempts (default 3) */
   maxCorrectionAttempts?: number;
+  /** Lifecycle hooks, prompt enrichers and LLM middleware (optional) */
+  extensions?: ExtensionConfig;
+  /** Engine-level telemetry defaults applied to every generation call */
+  telemetry?: TelemetryConfig;
 }
 
 /** Per-call overrides for settings the router normally takes from its config. */
@@ -99,6 +113,10 @@ export interface GenerateRuntimeOptions {
   enableSelfCorrection?: boolean;
   /** Language for the LLM prompt (default auto) */
   language?: 'zh' | 'en';
+  /** Per-call telemetry, merged over engine-level defaults */
+  telemetry?: TelemetryContext;
+  /** Internal: session created by NL2SpelEngine; do not set directly */
+  session?: ExtensionSession;
 }
 
 export class StrategyRouter {
@@ -110,6 +128,7 @@ export class StrategyRouter {
   private readonly autoFixer: AutoFixer;
   private readonly providerRegistry: ProviderRegistry;
   private readonly config: StrategyRouterConfig;
+  private readonly extensionRunner: ExtensionRunner;
 
   constructor(providerRegistry: ProviderRegistry, config: StrategyRouterConfig = {}) {
     this.patternMatcher = new PatternMatcher(BUILTIN_PATTERNS);
@@ -126,6 +145,18 @@ export class StrategyRouter {
       enableSelfCorrection: config.enableSelfCorrection ?? true,
       maxCorrectionAttempts: config.maxCorrectionAttempts ?? 3,
     };
+    this.extensionRunner = new ExtensionRunner(config.extensions, config.telemetry);
+  }
+
+  /**
+   * Create a per-generation extension session, or null when no extension and
+   * no telemetry is configured (the zero-cost path).
+   */
+  public createExtensionSession(
+    input: string,
+    telemetry?: TelemetryContext,
+  ): ExtensionSession | null {
+    return this.extensionRunner.createSession(input, telemetry);
   }
 
   /**
@@ -138,10 +169,21 @@ export class StrategyRouter {
     runtime: GenerateRuntimeOptions = {},
   ): Promise<StrategyResult> {
     const startTime = Date.now();
+    const session = runtime.session ?? this.extensionRunner.createSession(nl, runtime.telemetry);
     const validationEnabled = runtime.enableValidation ?? true;
     const isValid = async (expression: string): Promise<boolean> => {
       if (!validationEnabled) return true;
       const validation = await this.validationPipeline.validate(expression, contextSchema);
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'validation.completed',
+          attempt: 0,
+          origin: 'candidate',
+          expression,
+          result: validation,
+        });
+      }
       return validation.valid;
     };
 
@@ -180,6 +222,16 @@ export class StrategyRouter {
 
     if (wholeIsFaithful) {
       if (await isValid(wholeExpression)) {
+        if (session) {
+          await session.emit({
+            ...eventBase(session.requestId),
+            type: 'layer.pattern',
+            matched: true,
+            accepted: true,
+            ...(wholeMatch.pattern ? { patternId: wholeMatch.pattern.id } : {}),
+            confidence: wholeMatch.confidence,
+          });
+        }
         return {
           expression: wholeExpression,
           strategy: 'pattern',
@@ -193,6 +245,16 @@ export class StrategyRouter {
       try {
         const afResult = this.autoFixer.fix(wholeExpression);
         if (afResult.wasFixed && (await isValid(afResult.expression))) {
+          if (session) {
+            await session.emit({
+              ...eventBase(session.requestId),
+              type: 'layer.pattern',
+              matched: true,
+              accepted: true,
+              ...(wholeMatch.pattern ? { patternId: wholeMatch.pattern.id } : {}),
+              confidence: wholeMatch.confidence * 0.95,
+            });
+          }
           return {
             expression: afResult.expression,
             strategy: 'pattern',
@@ -206,6 +268,17 @@ export class StrategyRouter {
       }
     }
 
+    if (session) {
+      await session.emit({
+        ...eventBase(session.requestId),
+        type: 'layer.pattern',
+        matched: wholeMatch.matched,
+        accepted: false,
+        ...(wholeMatch.pattern ? { patternId: wholeMatch.pattern.id } : {}),
+        ...(wholeMatch.matched ? { confidence: wholeMatch.confidence } : {}),
+      });
+    }
+
     if (isCompound && !wholeIsFaithful) {
       let decomposition: DecomposedConversion | null = null;
       try {
@@ -216,6 +289,16 @@ export class StrategyRouter {
       }
 
       if (decomposition && (await isValid(decomposition.expression))) {
+        if (session) {
+          await session.emit({
+            ...eventBase(session.requestId),
+            type: 'layer.decomposition',
+            compound: true,
+            clauseCount: decomposition.clauses.length,
+            accepted: true,
+            confidence: decomposition.confidence,
+          });
+        }
         return {
           expression: decomposition.expression,
           strategy: 'pattern',
@@ -223,6 +306,20 @@ export class StrategyRouter {
           metadata: { clauses: decomposition.clauses },
           latencyMs: Date.now() - startTime,
         };
+      }
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'layer.decomposition',
+          compound: true,
+          ...(decomposition
+            ? {
+                clauseCount: decomposition.clauses.length,
+                confidence: decomposition.confidence,
+              }
+            : {}),
+          accepted: false,
+        });
       }
       // A clause that could not be converted, or a joined expression that did not
       // validate, must NOT fall back to a whole-sentence match by a non-`logic`
@@ -246,6 +343,17 @@ export class StrategyRouter {
       templateResult.unfilledSlots.length === 0 &&
       (await isValid(templateResult.expression))
     ) {
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'layer.template',
+          matched: true,
+          accepted: true,
+          templateName: templateResult.templateName,
+          confidence: templateResult.confidence,
+          unfilledSlots: 0,
+        });
+      }
       return {
         expression: templateResult.expression,
         strategy: 'template',
@@ -259,13 +367,40 @@ export class StrategyRouter {
       };
     }
 
+    if (session) {
+      await session.emit({
+        ...eventBase(session.requestId),
+        type: 'layer.template',
+        matched: templateResult !== null,
+        accepted: false,
+        ...(templateResult
+          ? {
+              templateName: templateResult.templateName,
+              confidence: templateResult.confidence,
+              unfilledSlots: templateResult.unfilledSlots.length,
+            }
+          : {}),
+      });
+    }
+
     // ---------- Layer 2: LLM ----------
     // Build prompt
-    const prompt = this.promptBuilder.build(
+    const builtPrompt = this.promptBuilder.build(
       nl,
       contextSchema,
       runtime.language ? { language: runtime.language } : {},
     );
+    let prompt: LLMPrompt = builtPrompt;
+    if (session) {
+      const enriched = await session.enrichPrompt({
+        phase: 'initial',
+        attempt: 0,
+        input: nl,
+        contextSchema,
+        prompt: builtPrompt,
+      });
+      prompt = enriched.prompt;
+    }
 
     // Get available providers
     let providers = await this.providerRegistry.getPrioritized();
@@ -279,17 +414,40 @@ export class StrategyRouter {
     }
 
     if (providers.length === 0) {
+      if (session) {
+        await session.emit({
+          ...eventBase(session.requestId),
+          type: 'layer.llm',
+          providerCount: 0,
+          providersTried: [],
+        });
+      }
       // A compound sentence whose clauses could not all be converted is reported
       // as such: that is more useful than "no providers", and it is the honest
       // statement of why no rule can be produced.
       throw clauseFailure ?? new Error('No LLM providers available');
     }
 
+    if (session) {
+      await session.emit({
+        ...eventBase(session.requestId),
+        type: 'layer.llm',
+        providerCount: providers.length,
+        providersTried: providers.map((p) => p.name),
+      });
+    }
+
     let lastError: Error | null = null;
 
     for (const provider of providers) {
       try {
-        const response = await provider.generate(prompt, { timeout: 30000 });
+        const response = await this.invokeProvider(
+          session,
+          provider,
+          prompt,
+          { timeout: 30000 },
+          0,
+        );
 
         let expression = response.text.trim();
         let corrections = 0;
@@ -304,14 +462,51 @@ export class StrategyRouter {
             },
             this.validationPipeline,
           );
+          const hooks: SelfCorrectionHooks | undefined = session
+            ? {
+                onValidation: async (sample) => {
+                  await session.emit({
+                    ...eventBase(session.requestId),
+                    type: 'validation.completed',
+                    attempt: sample.attempt,
+                    origin: sample.origin,
+                    expression: sample.expression,
+                    result: sample.result,
+                  });
+                },
+                enrichPrompt: async (sample) => {
+                  const enriched = await session.enrichPrompt({
+                    phase: 'correction',
+                    attempt: sample.attempt,
+                    input: nl,
+                    contextSchema,
+                    prompt: sample.prompt,
+                    previousOutput: sample.previousOutput,
+                    validationErrors: sample.validationErrors,
+                  });
+                  return enriched.prompt;
+                },
+              }
+            : undefined;
           const correctionResult = await correctionLoop.correct(
             expression,
             contextSchema,
-            (prompt) => provider.generate(prompt),
+            (correctionPrompt, attempt) =>
+              this.invokeProvider(session, provider, correctionPrompt, undefined, attempt),
             prompt,
+            hooks,
           );
           expression = correctionResult.expression;
           corrections = correctionResult.correctionAttempts;
+          if (session) {
+            await session.emit({
+              ...eventBase(session.requestId),
+              type: 'self-correction.completed',
+              corrected: correctionResult.valid && correctionResult.correctionAttempts > 0,
+              attempts: correctionResult.correctionAttempts,
+              logs: correctionResult.corrections,
+            });
+          }
         }
 
         return {
@@ -335,6 +530,26 @@ export class StrategyRouter {
 
     // All providers failed
     throw new Error(`All LLM providers failed. Last error: ${lastError?.message ?? 'Unknown'}`);
+  }
+
+  /**
+   * Invoke one provider call, routed through LLM middleware when a session is
+   * active. Without a session the provider is called directly.
+   */
+  private invokeProvider(
+    session: ExtensionSession | null,
+    provider: LLMProvider,
+    prompt: LLMPrompt,
+    generateOptions: LLMGenerateOptions | undefined,
+    attempt: number,
+  ): Promise<LLMResponse> {
+    if (!session) return provider.generate(prompt, generateOptions);
+    return session.callProvider({
+      provider,
+      prompt,
+      generateOptions: generateOptions ?? {},
+      attempt,
+    });
   }
 
   /**
