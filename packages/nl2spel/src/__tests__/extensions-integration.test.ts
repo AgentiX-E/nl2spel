@@ -326,7 +326,7 @@ describe('StrategyRouter extension events', () => {
       router.generate('金额大于1000且zzz', ORDER_SCHEMA, undefined, {
         telemetry: { requestId: 'req-decomp-fail' },
       }),
-    ).rejects.toThrow(/Cannot decompose/);
+    ).rejects.toMatchObject({ code: 'NL2SPEL_UNCONVERTIBLE_CLAUSE' });
     const decomposition = events.find((event) => event.type === 'layer.decomposition');
     expect(decomposition).toMatchObject({ compound: true, accepted: false });
     if (decomposition && decomposition.type === 'layer.decomposition') {
@@ -572,7 +572,10 @@ describe('StrategyRouter prompt enrichment, middleware and self-correction', () 
       router.generate('请帮我判断订单金额是否符合条件', ORDER_SCHEMA, undefined, {
         telemetry: { requestId: 'req-unknown' },
       }),
-    ).rejects.toThrow('All LLM providers failed. Last error: Unknown');
+    ).rejects.toMatchObject({
+      code: 'NL2SPEL_ALL_PROVIDERS_FAILED',
+      message: 'All LLM providers failed. Last error: Unknown',
+    });
   });
 
   it('runs middleware around the direct provider call without an active session', async () => {
@@ -718,7 +721,7 @@ describe('NL2SpelEngine extension lifecycle', () => {
       type: 'generation.failed',
       requestId: 'req-fail-route',
       stage: 'route',
-      error: { name: 'Error', message: 'No LLM providers available' },
+      error: { name: 'Error', code: 'NL2SPEL_NO_PROVIDER', message: 'No LLM providers available' },
     });
 
     const finalizeEvents = hookCollector();
@@ -732,7 +735,7 @@ describe('NL2SpelEngine extension lifecycle', () => {
     expect(finalizeEvents.events.at(-1)).toMatchObject({
       type: 'generation.failed',
       stage: 'finalize',
-      error: { name: 'Error' },
+      error: { name: 'Error', code: 'NL2SPEL_LOW_CONFIDENCE' },
     });
 
     const offlineEvents = hookCollector();
@@ -750,6 +753,7 @@ describe('NL2SpelEngine extension lifecycle', () => {
     expect(offlineEvents.events.at(-1)).toMatchObject({
       type: 'generation.failed',
       stage: 'offline',
+      error: { code: 'NL2SPEL_OFFLINE_UNMATCHED' },
     });
   });
 

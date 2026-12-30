@@ -26,6 +26,7 @@ import { SelfCorrectionLoop } from '../validation/self-correction-loop.js';
 import type { SelfCorrectionHooks } from '../validation/self-correction-loop.js';
 import { ExtensionRunner, type ExtensionSession } from '../extensions/runner.js';
 import { eventBase } from '../extensions/events.js';
+import { NL2SPEL_ERROR_CODES, codedError } from '../utils/error-codes.js';
 import type { ExtensionConfig, TelemetryConfig, TelemetryContext } from '../extensions/types.js';
 
 export type StrategyType = 'pattern' | 'template' | 'llm-api' | 'llm-fallback' | 'none';
@@ -173,6 +174,7 @@ export class StrategyRouter {
     const validationEnabled = runtime.enableValidation ?? true;
     const isValid = async (expression: string): Promise<boolean> => {
       if (!validationEnabled) return true;
+      const validationStartedAt = Date.now();
       const validation = await this.validationPipeline.validate(expression, contextSchema);
       if (session) {
         await session.emit({
@@ -182,6 +184,7 @@ export class StrategyRouter {
           origin: 'candidate',
           expression,
           result: validation,
+          durationMs: Date.now() - validationStartedAt,
         });
       }
       return validation.valid;
@@ -425,7 +428,9 @@ export class StrategyRouter {
       // A compound sentence whose clauses could not all be converted is reported
       // as such: that is more useful than "no providers", and it is the honest
       // statement of why no rule can be produced.
-      throw clauseFailure ?? new Error('No LLM providers available');
+      throw (
+        clauseFailure ?? codedError(NL2SPEL_ERROR_CODES.NO_PROVIDER, 'No LLM providers available')
+      );
     }
 
     if (session) {
@@ -472,6 +477,7 @@ export class StrategyRouter {
                     origin: sample.origin,
                     expression: sample.expression,
                     result: sample.result,
+                    durationMs: sample.durationMs,
                   });
                 },
                 enrichPrompt: async (sample) => {
@@ -529,7 +535,10 @@ export class StrategyRouter {
     }
 
     // All providers failed
-    throw new Error(`All LLM providers failed. Last error: ${lastError?.message ?? 'Unknown'}`);
+    throw codedError(
+      NL2SPEL_ERROR_CODES.ALL_PROVIDERS_FAILED,
+      `All LLM providers failed. Last error: ${lastError?.message ?? 'Unknown'}`,
+    );
   }
 
   /**

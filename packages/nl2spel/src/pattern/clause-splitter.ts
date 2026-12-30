@@ -49,6 +49,9 @@ export interface Clause {
 
 /** Raised when a compound sentence contains a clause that cannot be converted. */
 export class UnconvertibleClauseError extends Error {
+  /** Stable error code for programmatic handling. */
+  public readonly code = 'NL2SPEL_UNCONVERTIBLE_CLAUSE';
+
   /** The clause texts that could not be converted. */
   public readonly unconvertible: readonly string[];
 

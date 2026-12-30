@@ -2,7 +2,8 @@
   "entryPoints": [
     "packages/nl2spel/src/index.ts",
     "packages/nl2spel-openai/src/index.ts",
-    "packages/nl2spel-webllm/src/index.ts"
+    "packages/nl2spel-webllm/src/index.ts",
+    "packages/nl2spel-otel/src/index.ts"
   ],
   "out": "api-docs",
   "name": "NL2SpEL API Documentation",

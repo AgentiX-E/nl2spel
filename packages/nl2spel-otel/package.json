@@ -1,0 +1,61 @@
+{
+  "name": "@agentix-e/nl2spel-otel",
+  "version": "1.5.0",
+  "description": "OpenTelemetry traces, metrics and logs for @agentix-e/nl2spel over its extension contracts",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/api-logs": "^0.223.3"
+  },
+  "peerDependencies": {
+    "@agentix-e/nl2spel": ">=1.5.0"
+  },
+  "devDependencies": {
+    "@agentix-e/nl2spel": "workspace:*",
+    "@opentelemetry/sdk-logs": "0.223.3",
+    "@opentelemetry/sdk-metrics": "2.12.2",
+    "@opentelemetry/sdk-trace-base": "2.12.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "@opentelemetry/context-async-hooks": "2.12.2"
+  },
+  "keywords": [
+    "spel",
+    "opentelemetry",
+    "observability",
+    "tracing",
+    "metrics",
+    "nlp",
+    "agentix"
+  ],
+  "license": "MIT",
+  "author": "Agentix-E",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AgentiX-E/nl2spel.git",
+    "directory": "packages/nl2spel-otel"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

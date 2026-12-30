@@ -50,6 +50,8 @@ export interface SelfCorrectionValidationSample {
   readonly origin: 'initial' | 'correction';
   readonly expression: string;
   readonly result: ValidationResult;
+  /** Wall-clock duration of the validation run in milliseconds. */
+  readonly durationMs: number;
 }
 
 /** The inputs available when a correction prompt has been built. */
@@ -116,12 +118,14 @@ export class SelfCorrectionLoop {
     let valid = false;
 
     // Attempt 0: directly validate original output
+    const initialStartedAt = Date.now();
     const initialResult = await this.pipeline.validate(currentExpression, contextSchema);
     await notifyValidation(hooks, {
       attempt: 0,
       origin: 'initial',
       expression: currentExpression,
       result: initialResult,
+      durationMs: Date.now() - initialStartedAt,
     });
 
     if (initialResult.valid) {
@@ -142,12 +146,14 @@ export class SelfCorrectionLoop {
         currentExpression = autoFixResult.expression;
 
         // Validate AutoFix result
+        const afterFixStartedAt = Date.now();
         const afterFix = await this.pipeline.validate(currentExpression, contextSchema);
         await notifyValidation(hooks, {
           attempt: 0,
           origin: 'initial',
           expression: currentExpression,
           result: afterFix,
+          durationMs: Date.now() - afterFixStartedAt,
         });
 
         corrections.push({
@@ -223,12 +229,14 @@ export class SelfCorrectionLoop {
           }
         }
 
+        const currentStartedAt = Date.now();
         const currentValidation = await this.pipeline.validate(currentExpression, contextSchema);
         await notifyValidation(hooks, {
           attempt,
           origin: 'correction',
           expression: currentExpression,
           result: currentValidation,
+          durationMs: Date.now() - currentStartedAt,
         });
 
         corrections.push({

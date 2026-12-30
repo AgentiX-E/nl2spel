@@ -169,3 +169,7 @@ export type {
 
 // Utils
 export { ChineseNumberParser } from './utils/chinese-number-parser.js';
+
+// Error codes
+export { NL2SPEL_ERROR_CODES, codedError } from './utils/error-codes.js';
+export type { NL2SpelErrorCode } from './utils/error-codes.js';

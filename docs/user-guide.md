@@ -231,6 +231,10 @@ is a deliberate choice, not a gap.
 | `contextSchema` / `context` | — | Supplies a schema directly or extracts one from a plain object |
 | `telemetry` | — | Per-call `requestId`, span/log `attributes` and metric `dimensions`; see [Extensions & telemetry](./extensions.md) |
 
+For OpenTelemetry traces, metrics and logs over these contracts, see the
+[Observability guide](./observability.md) and the optional
+`@agentix-e/nl2spel-otel` package.
+
 ## Provider request options
 
 Pass these to `provider.generate(prompt, options)` when calling a provider

@@ -68,27 +68,29 @@ GBNF grammars are generated for engines that accept llama.cpp grammar constraint
 
 | Package | Description | Tests | Runtime dependencies |
 |---|---|---|---|
-| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1210 | `@agentix-e/spel-ts` ^2.0.2 |
+| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1278 | `@agentix-e/spel-ts` ^2.0.2 |
 | [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 80 (+17 optional live integration tests) | peer `@agentix-e/nl2spel` |
 | [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 92 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
+| [`@agentix-e/nl2spel-otel`](./packages/nl2spel-otel/README.md) | OpenTelemetry traces, metrics and logs (optional) | 27 | `@opentelemetry/api`, `@opentelemetry/api-logs`; peer `@agentix-e/nl2spel` |
 
 All test counts are the numbers reported by `pnpm -r run test` on the current tree. None of the packages has been published to npm yet.
 
 - [API Documentation](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 - [Coverage Report](https://agentix-e.github.io/nl2spel/coverage/)
 - [Performance Benchmark](https://agentix-e.github.io/nl2spel/benchmark/)
-- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md) · [Extensions & telemetry](./docs/extensions.md) · [Security guide](./docs/security.md)
+- [User Guide](./docs/user-guide.md) · [Architecture](./docs/architecture.md) · [Extensions & telemetry](./docs/extensions.md) · [Observability](./docs/observability.md) · [Security guide](./docs/security.md)
 
 ## Quick Start
 
 ### Installation
 
-All three packages are published to npm and share one version:
+All four packages share one version and are released together:
 
 ```bash
-npm install @agentix-e/nl2spel       # core engine
+npm install @agentix-e/nl2spel         # core engine
 npm install @agentix-e/nl2spel-openai  # optional: OpenAI-compatible LLM provider
 npm install @agentix-e/nl2spel-webllm  # optional: browser-local WebLLM provider
+npm install @agentix-e/nl2spel-otel    # optional: OpenTelemetry traces, metrics and logs
 ```
 
 ### Basic Usage
@@ -182,9 +184,10 @@ missed:
 
 | Gate | Current status |
 |---|---|
-| `@agentix-e/nl2spel` tests | 1210 passing |
+| `@agentix-e/nl2spel` tests | 1278 passing |
 | `@agentix-e/nl2spel-webllm` tests | 92 passing |
 | `@agentix-e/nl2spel-openai` tests | 80 passing, 17 optional live-API tests skipped without `DEEPSEEK_API_KEY` (the CI runner injects it, so all 97 run there) |
+| `@agentix-e/nl2spel-otel` tests | 28 passing, 100% coverage on all four dimensions using the real OpenTelemetry SDK in-memory exporters |
 | Coverage thresholds (statements / branches / functions / lines) | ≥ 95% in every package, every source file and every dimension |
 | Provider conformance | Both provider packages pass the same 9-check `providerContractChecks` suite (availability, response shape, retry, retry limit, credential redaction, timeout, streaming, stream errors) |
 | Offline evaluation harness | 93 corpus cases + 24 perturbation cases, 100% exact/semantic/refusal/selective accuracy, no regressions against the committed baseline |
@@ -254,10 +257,11 @@ There is no independent accuracy benchmark to quote. Correctness is guarded by t
 
 ## Versioning
 
-`@agentix-e/nl2spel`, `@agentix-e/nl2spel-openai` and `@agentix-e/nl2spel-webllm`
-share one version and are released together from a single `v*` tag. Both provider
-packages declare `@agentix-e/nl2spel` as a peer dependency at `>=<same version>`,
-so the installed provider always matches the core API it was tested against.
+`@agentix-e/nl2spel`, `@agentix-e/nl2spel-openai`, `@agentix-e/nl2spel-webllm`
+and `@agentix-e/nl2spel-otel` share one version and are released together from a
+single `v*` tag. The provider packages and the OpenTelemetry adapter declare
+`@agentix-e/nl2spel` as a peer dependency at `>=<same version>`, so every
+optional package always matches the core API it was tested against.
 
 ## Development
 

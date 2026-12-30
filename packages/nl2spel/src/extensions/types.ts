@@ -129,6 +129,8 @@ export interface ValidationCompletedEvent extends GenerationEventBase {
   readonly origin: ValidationOrigin;
   readonly expression: string;
   readonly result: ValidationResult;
+  /** Wall-clock duration of the validation run in milliseconds. */
+  readonly durationMs: number;
 }
 
 export interface PromptEnrichedEvent extends GenerationEventBase {

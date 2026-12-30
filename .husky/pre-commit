@@ -37,5 +37,9 @@ if echo "$CHANGED_FILES" | grep -q "^packages/nl2spel-webllm/"; then
   echo "  Testing @agentix-e/nl2spel-webllm..."
   pnpm --filter @agentix-e/nl2spel-webllm test || exit 1
 fi
+if echo "$CHANGED_FILES" | grep -q "^packages/nl2spel-otel/"; then
+  echo "  Testing @agentix-e/nl2spel-otel..."
+  pnpm --filter @agentix-e/nl2spel-otel test || exit 1
+fi
 
 echo "✅ Pre-commit gate passed."

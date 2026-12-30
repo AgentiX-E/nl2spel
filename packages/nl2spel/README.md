@@ -2,7 +2,7 @@
 
 > Natural Language → SpEL Core Engine
 >
-> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1210 tests · Chinese & English
+> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1278 tests · Chinese & English
 
 [![npm](https://img.shields.io/badge/npm-1.5.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
@@ -42,6 +42,11 @@ tokenizer for structural checks and literal boundaries.
 ## Extensions
 
 Lifecycle hooks, append-only prompt enrichment, LLM call middleware and a per-call telemetry context (`requestId`, span/log `attributes`, metric `dimensions`) are available without adding a dependency. All extensions are fail-open and cost nothing when unused; see the [Extensibility & telemetry guide](../../docs/extensions.md).
+
+For drop-in OpenTelemetry traces, metrics and logs over these contracts, install
+the optional [`@agentix-e/nl2spel-otel`](../nl2spel-otel/README.md) adapter and
+pass `createOtelExtensions()` as `extensions`. The core package never depends on
+OpenTelemetry; see the [Observability guide](../../docs/observability.md).
 
 ## Architecture
 
@@ -88,7 +93,7 @@ target is missed.
 
 ## Verification
 
-- 1210 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
+- 1278 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
   lines) for the package and for every source file.
 - Offline evaluation harness: `pnpm --filter @agentix-e/nl2spel run eval` checks
   93 corpus cases plus 24 perturbations against a committed baseline.

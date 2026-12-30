@@ -20,6 +20,7 @@ import type { ContextSchema, SpelEvaluator } from '@agentix-e/spel-ts';
 import { eventBase, serializeError } from '../extensions/events.js';
 import type { ExtensionSession } from '../extensions/runner.js';
 import type { GenerationFailedStage, TelemetryContext } from '../extensions/types.js';
+import { NL2SPEL_ERROR_CODES, codedError } from '../utils/error-codes.js';
 
 export interface GenerateOptions {
   /** Context Schema (optional) */
@@ -348,7 +349,10 @@ export class NL2SpelEngine {
         // only exists inside parentheses, such as `!(a and b)`.
         const regrouped = regroupClauses(nl);
         if (regrouped === null) {
-          throw new Error('Cannot generate expression offline: no pattern or template matched.');
+          throw codedError(
+            NL2SPEL_ERROR_CODES.OFFLINE_UNMATCHED,
+            'Cannot generate expression offline: no pattern or template matched.',
+          );
         }
         expression = regrouped;
       }
@@ -441,7 +445,10 @@ export class NL2SpelEngine {
       });
     }
 
-    throw new Error('Cannot generate expression offline: no pattern or template matched.');
+    throw codedError(
+      NL2SPEL_ERROR_CODES.OFFLINE_UNMATCHED,
+      'Cannot generate expression offline: no pattern or template matched.',
+    );
   }
 
   /**
@@ -460,7 +467,8 @@ export class NL2SpelEngine {
   ): GenerateResult {
     const minConfidence = options.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
     if (confidence < minConfidence) {
-      throw new Error(
+      throw codedError(
+        NL2SPEL_ERROR_CODES.LOW_CONFIDENCE,
         `Generated expression confidence ${confidence} is below the minimum ${minConfidence}.`,
       );
     }
