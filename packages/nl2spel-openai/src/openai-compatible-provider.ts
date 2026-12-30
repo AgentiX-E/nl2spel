@@ -64,6 +64,27 @@ function defaultPromptBuilder(): PromptBuilder {
   return new PromptBuilder();
 }
 
+/** A non-2xx response from the chat completions endpoint. */
+class ProviderHttpError extends Error {
+  public readonly status: number;
+
+  constructor(status: number, detail: string) {
+    super(`API error (${status}): ${detail}`);
+    this.name = 'ProviderHttpError';
+    this.status = status;
+  }
+}
+
+/**
+ * Whether a failed request is worth retrying: transport failures, timeouts,
+ * rate limits and server errors are; a 401 or a malformed request is not, and
+ * retrying it only delays the real error.
+ */
+function isRetryable(error: unknown): boolean {
+  if (!(error instanceof ProviderHttpError)) return true;
+  return error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
 export class OpenAICompatibleProvider implements LLMProvider {
   public readonly name: string;
   public readonly capabilities: LLMCapabilities;
@@ -130,19 +151,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     const startTime = Date.now();
     const model = options?.model ?? this.model;
 
-    const messages = [
-      { role: 'system', content: prompt.system },
-      { role: 'user', content: prompt.user },
-    ];
-
-    // Include few-shot examples as part of user message if not already in it
-    if (prompt.examples.length > 0 && !prompt.user.includes('Few-Shot')) {
-      const exampleText = prompt.examples.map((e) => `NL: ${e.nl}\nSpEL: ${e.spel}`).join('\n\n');
-      messages.push({
-        role: 'user',
-        content: `Examples:\n${exampleText}\n\nInput: ${prompt.user}`,
-      });
-    }
+    const messages = this.buildMessages(prompt);
 
     const body: Record<string, unknown> = {
       model,
@@ -176,37 +185,43 @@ export class OpenAICompatibleProvider implements LLMProvider {
           timeout,
         );
 
-        const data = (await response.json()) as ChatCompletionResponse;
+        const { data, rawText } = await this.readResponseBody(response);
 
         if (!response.ok) {
-          const errorMsg = data?.error?.message ?? `HTTP ${response.status}`;
-          throw new Error(`API error (${response.status}): ${errorMsg}`);
+          const detail = data?.error?.message ?? (rawText.trim() || `HTTP ${response.status}`);
+          throw new ProviderHttpError(response.status, detail);
+        }
+
+        if (!data) {
+          throw new Error(
+            `Invalid JSON response (HTTP ${response.status}): ${rawText.slice(0, 200)}`,
+          );
         }
 
         const choice = data.choices?.[0];
 
         return {
           text: choice?.message?.content?.trim() || '',
-          model: data.model!,
+          model: data.model ?? model,
           usage: {
             promptTokens: data.usage?.prompt_tokens ?? 0,
             completionTokens: data.usage?.completion_tokens ?? 0,
             totalTokens: data.usage?.total_tokens ?? 0,
           },
           latencyMs: Date.now() - startTime,
-          finishReason: (choice!.finish_reason ?? 'stop') as LLMResponse['finishReason'],
+          finishReason: (choice?.finish_reason ?? 'stop') as LLMResponse['finishReason'],
           providerName: this.name,
         };
       } catch (err) {
         lastError = err as Error;
+        if (!isRetryable(err)) throw err;
         if (retry < maxRetries) {
           await new Promise((r) => setTimeout(r, 1000 * (retry + 1)));
         }
       }
     }
 
-    // lastError is always set when all providers fail
-    throw lastError!;
+    throw lastError ?? new Error('Request failed without an error');
   }
 
   async *generateStream(
@@ -214,11 +229,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     options?: LLMGenerateOptions,
   ): AsyncIterable<LLMStreamChunk> {
     const model = options?.model ?? this.model;
-
-    const messages = [
-      { role: 'system', content: prompt.system },
-      { role: 'user', content: prompt.user },
-    ];
+    const messages = this.buildMessages(prompt);
 
     const body: Record<string, unknown> = {
       model,
@@ -229,63 +240,173 @@ export class OpenAICompatibleProvider implements LLMProvider {
       stream: true,
     };
 
-    const response = await fetch(`${this.baseURL}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`,
-        ...this.headers,
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      const err = await response.text();
-      throw new Error(`API error (${response.status}): ${err}`);
+    if (options?.stopSequences) {
+      body.stop = options.stopSequences;
     }
 
-    const reader = response.body?.getReader();
-    if (!reader) throw new Error('No response body');
+    const timeout = options?.timeout ?? 30000;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
 
-    const decoder = new TextDecoder();
-    let accumulated = '';
-
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
-      while (true) {
+      const response = await fetch(`${this.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.apiKey}`,
+          ...this.headers,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        let detail = text.trim();
+        try {
+          const parsed = JSON.parse(text) as ChatCompletionResponse;
+          detail = parsed.error?.message ?? detail;
+        } catch {
+          // Non-JSON error body: keep the raw text.
+        }
+        throw new ProviderHttpError(response.status, detail || `HTTP ${response.status}`);
+      }
+
+      reader = response.body?.getReader();
+      if (!reader) throw new Error('No response body');
+
+      const decoder = new TextDecoder();
+      let accumulated = '';
+      let buffer = '';
+
+      const consumeLine = (line: string): LLMStreamChunk | 'done' | null => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) return null;
+        const data = trimmed.slice(5).trim();
+        if (data === '[DONE]') return 'done';
+        try {
+          const parsed = JSON.parse(data) as {
+            choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
+            error?: { message?: string };
+          };
+          if (parsed.error) {
+            throw new Error(`API stream error: ${parsed.error.message ?? 'unknown'}`);
+          }
+          const delta = parsed.choices?.[0]?.delta?.content ?? '';
+          accumulated += delta;
+          return {
+            delta,
+            accumulated,
+            done: false,
+            finishReason: parsed.choices?.[0]?.finish_reason ?? undefined,
+          };
+        } catch (err) {
+          if (err instanceof SyntaxError) {
+            // A malformed data line is skipped rather than aborting a stream.
+            return null;
+          }
+          throw err;
+        }
+      };
+
+      for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
 
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n').filter((l) => l.startsWith('data: '));
-
-        for (const line of lines) {
-          const data = line.slice(6).trim();
-          if (data === '[DONE]') {
+        buffer += decoder.decode(value, { stream: true });
+        let newlineIndex = buffer.indexOf('\n');
+        while (newlineIndex !== -1) {
+          const line = buffer.slice(0, newlineIndex);
+          buffer = buffer.slice(newlineIndex + 1);
+          const chunk = consumeLine(line);
+          if (chunk === 'done') {
             yield { delta: '', accumulated, done: true, finishReason: 'stop' };
             return;
           }
-
-          try {
-            const parsed = JSON.parse(data);
-            const delta = parsed.choices?.[0]?.delta?.content ?? '';
-            accumulated += delta;
-
-            yield {
-              delta,
-              accumulated,
-              done: false,
-              finishReason: parsed.choices?.[0]?.finish_reason,
-            };
-          } catch {
-            // Skip malformed lines
-          }
+          if (chunk) yield chunk;
+          newlineIndex = buffer.indexOf('\n');
         }
       }
+
+      // Flush the final line when the stream does not end with a newline.
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const chunk = consumeLine(buffer);
+        if (chunk === 'done') {
+          yield { delta: '', accumulated, done: true, finishReason: 'stop' };
+          return;
+        }
+        if (chunk) yield chunk;
+      }
+
+      yield { delta: '', accumulated, done: true, finishReason: 'stop' };
     } finally {
-      reader.releaseLock();
+      clearTimeout(timeoutId);
+      reader?.releaseLock();
+    }
+  }
+
+  /**
+   * Build the chat messages, folding few-shot examples into the user turn
+   * unless the prompt already embeds its own.
+   */
+  private buildMessages(prompt: LLMPrompt): Array<{ role: string; content: string }> {
+    const messages = [
+      { role: 'system', content: prompt.system },
+      { role: 'user', content: prompt.user },
+    ];
+
+    if (prompt.examples.length > 0 && !prompt.user.includes('Few-Shot')) {
+      const exampleText = prompt.examples.map((e) => `NL: ${e.nl}\nSpEL: ${e.spel}`).join('\n\n');
+      messages.push({
+        role: 'user',
+        content: `Examples:\n${exampleText}\n\nInput: ${prompt.user}`,
+      });
     }
 
-    yield { delta: '', accumulated, done: true, finishReason: 'stop' };
+    return messages;
+  }
+
+  /**
+   * Read a response body without assuming it is JSON.
+   *
+   * The error path is the reason: an API gateway that answers 502 with HTML has
+   * no JSON body, and calling `response.json()` first made that case throw a
+   * parse error that hid the real status. Both a text and a json accessor are
+   * accepted because test doubles and polyfilled responses may offer only one.
+   */
+  private async readResponseBody(
+    response: Response,
+  ): Promise<{ data: ChatCompletionResponse | null; rawText: string }> {
+    if (typeof response.text === 'function') {
+      let rawText = '';
+      try {
+        rawText = await response.text();
+      } catch {
+        return { data: null, rawText: '' };
+      }
+      let data: ChatCompletionResponse | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as ChatCompletionResponse;
+        } catch {
+          data = null;
+        }
+      }
+      return { data, rawText };
+    }
+
+    if (typeof response.json === 'function') {
+      try {
+        const data = (await response.json()) as ChatCompletionResponse;
+        return { data, rawText: data ? JSON.stringify(data) : '' };
+      } catch {
+        return { data: null, rawText: '' };
+      }
+    }
+
+    return { data: null, rawText: '' };
   }
 
   /**

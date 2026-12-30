@@ -46,10 +46,19 @@ export class GBNFGenerator {
     const rules: string[] = [];
 
     // Top-level rule (selected based on restrictTo)
-    if (this.options.restrictTo === 'boolean') {
-      rules.push('root ::= boolean-expr');
-    } else {
-      rules.push('root ::= expression');
+    switch (this.options.restrictTo) {
+      case 'boolean':
+        rules.push('root ::= boolean-expr');
+        break;
+      case 'number':
+        rules.push('root ::= number');
+        break;
+      case 'string':
+        rules.push('root ::= string');
+        break;
+      default:
+        rules.push('root ::= expression');
+        break;
     }
 
     // ===== Basic Lexical =====
@@ -184,21 +193,14 @@ export class GBNFGenerator {
     const rules: string[] = [];
     const schema = this.contextSchema!;
 
-    // Collect all valid identifiers
-    const identifiers: string[] = [
-      'order',
-      'user',
-      'amount',
-      'status',
-      'paid',
-      'remark',
-      'items',
-      'tags',
-    ];
+    // Collect every identifier the schema actually declares. Hard-coding a
+    // vocabulary here would have injected names the caller's schema never
+    // mentioned ("order", "paid", …) and constrained generation to them.
+    const identifiers: string[] = [];
 
     if (schema.root) {
       identifiers.push(schema.root.name);
-      for (const field of Object.keys(schema.root.fields)) {
+      for (const field of Object.keys(schema.root.fields ?? {})) {
         identifiers.push(field);
       }
     }
@@ -215,15 +217,26 @@ export class GBNFGenerator {
       identifiers.push(key);
     }
 
-    // Deduplicate
-    const uniqueIds = [...new Set(identifiers)];
+    for (const key of Object.keys(schema.functions)) {
+      identifiers.push(key);
+    }
+
+    // Deduplicate, and drop anything that cannot be a GBNF literal (a quote
+    // inside an identifier would break out of the quoted alternative).
+    const uniqueIds = [...new Set(identifiers)].filter((id) =>
+      /^[A-Za-z0-9_\u4e00-\u9fff]+$/.test(id),
+    );
+
+    if (uniqueIds.length === 0) {
+      rules.push('identifier ::= letter (letter-or-digit | underscore)*');
+      rules.push('qualified-identifier ::= identifier ("." identifier)*');
+      return rules;
+    }
 
     // Generate identifier rule (GBNF string alternation)
     const idRules = uniqueIds.map((id) => `"${id}"`).join(' | ');
     rules.push(`identifier ::= (${idRules}) | general-identifier`);
     rules.push('general-identifier ::= letter (letter-or-digit | underscore)*');
-
-    // root-field: inject root object fields (makes grammar constraints more precise)
 
     rules.push('qualified-identifier ::= identifier ("." identifier)*');
 

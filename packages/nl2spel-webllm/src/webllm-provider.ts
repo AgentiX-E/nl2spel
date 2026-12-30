@@ -79,7 +79,13 @@ export class WebLLMProvider implements LLMProvider {
     if (this._initialized) return;
     if (this._initPromise) return this._initPromise;
 
-    this._initPromise = this._doInitialize();
+    // A failed load must not poison the provider: the previous promise stayed in
+    // `_initPromise`, so every later call re-returned the same rejection and the
+    // model could never be retried.
+    this._initPromise = this._doInitialize().catch((error: unknown) => {
+      this._initPromise = null;
+      throw error;
+    });
     return this._initPromise;
   }
 
@@ -180,8 +186,8 @@ export class WebLLMProvider implements LLMProvider {
     prompt: LLMPrompt,
     options?: LLMGenerateOptions,
   ): AsyncIterable<LLMStreamChunk> {
-    await this.initialize();
-
+    // generate() initializes on demand; calling initialize() here too only
+    // repeated work that the provider already deduplicates.
     const result = await this.generate(prompt, options);
     yield {
       delta: result.text,
@@ -197,7 +203,7 @@ export class WebLLMProvider implements LLMProvider {
   async dispose(): Promise<void> {
     if (this._engine && typeof (this._engine as any).unload === 'function') {
       try {
-        (this._engine as any).unload();
+        await (this._engine as any).unload();
       } catch {
         // Ignore unload errors
       }
