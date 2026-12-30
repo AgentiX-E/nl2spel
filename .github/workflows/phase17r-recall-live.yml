@@ -80,6 +80,8 @@ jobs:
         if: ${{ inputs.confirm == 'calibrate' }}
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          NL2SPEL_ROOT: ${{ github.workspace }}
+          MICROGLIA_ROOT: ${{ github.workspace }}/microglia
           NL2SPEL_CALIBRATION_MODEL: ${{ inputs.model || 'deepseek-chat' }}
         run: node --import ./harness/phase17r/resolve-hooks.mjs harness/phase17r/calibrate-schema.ts --output calibration.json
 
