@@ -1,0 +1,122 @@
+name: Phase 17 Paired Live Evaluation
+
+# Gated, opt-in live evaluation of host-side Microglia recall-after-failure
+# prompt enrichment. Manual dispatch only; the paid step requires confirm=run
+# and reads DEEPSEEK_API_KEY from repository secrets. Hard cap: CNY 10.
+#
+# Pre-registered protocol: harness/phase17/README.md and phase17-protocol.ts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type run to start the paid paired live evaluation (hard cap CNY 10)'
+        required: true
+        type: string
+        default: 'dry-run'
+      model:
+        description: 'Optional model override (default deepseek-chat)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase17-paired-live
+  cancel-in-progress: false
+
+jobs:
+  paired-live:
+    name: Paired live evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Checkout pinned Microglia
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: AgentiX-E/microglia
+          ref: edf3438513a302a6574a01239b015a33e7a60d8b
+          path: microglia
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 9
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install nl2spel workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Build nl2spel packages
+        run: pnpm -r build
+
+      - name: Install and build pinned Microglia
+        working-directory: microglia
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec tsc -p packages/microglia/tsconfig.json
+
+      - name: Typecheck Phase 17 harness
+        run: pnpm exec tsc -p harness/phase17/tsconfig.json
+
+      - name: Offline preflight (no provider calls)
+        env:
+          NL2SPEL_ROOT: ${{ github.workspace }}
+          MICROGLIA_ROOT: ${{ github.workspace }}/microglia
+        run: node --import ./harness/phase17/resolve-hooks.mjs harness/phase17/run-paired-live.ts --dry-run
+
+      - name: Paired live run (paid, budget guarded)
+        if: ${{ inputs.confirm == 'run' }}
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          NL2SPEL_ROOT: ${{ github.workspace }}
+          MICROGLIA_ROOT: ${{ github.workspace }}/microglia
+          NL2SPEL_PAIRED_MODEL: ${{ inputs.model || 'deepseek-chat' }}
+        run: node --import ./harness/phase17/resolve-hooks.mjs harness/phase17/run-paired-live.ts --output paired-results.json
+
+      - name: Upload paired results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phase17-paired-results
+          path: paired-results.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Write job summary
+        if: ${{ always() && hashFiles('paired-results.json') != '' }}
+        run: |
+          node - <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          const fs = require('node:fs');
+          const result = JSON.parse(fs.readFileSync('paired-results.json', 'utf8'));
+          const summary = result.summary ?? {};
+          const accuracy = summary.accuracy ?? {};
+          const lines = [
+            '## Phase 17 paired live evaluation',
+            '',
+            `- Status: \`${result.status}\``,
+            `- Model: \`${result.model}\` (${result.provider})`,
+            `- Generated: ${result.generatedAt}`,
+            `- Pinned nl2spel: \`${result.pinned?.nl2spel ?? 'n/a'}\``,
+            `- Pinned microglia: \`${result.pinned?.microglia ?? 'n/a'}\``,
+            `- Spend: ${result.budget?.calls ?? 0} calls, ${result.budget?.inputTokens ?? 0} input / ${result.budget?.outputTokens ?? 0} output tokens, cost bound CNY ${Number(result.budget?.actualCostBoundCny ?? 0).toFixed(4)}`,
+          ];
+          if (result.status === 'completed') {
+            lines.push(
+              `- Pilot eligible: ${result.pilot?.eligibleCount ?? 0} / ${result.pilot?.candidateCount ?? 0}`,
+              `- Pairs: ${summary.pairs ?? 0}`,
+              `- Semantic accuracy: A=${Number(accuracy.aRate ?? 0).toFixed(3)} B=${Number(accuracy.bRate ?? 0).toFixed(3)} delta=${Number(accuracy.delta ?? 0).toFixed(3)} (95% CI ${Number(accuracy.ci95?.[0] ?? 0).toFixed(3)} to ${Number(accuracy.ci95?.[1] ?? 0).toFixed(3)}; McNemar p=${Number(accuracy.mcnemarExactP ?? 0).toFixed(3)})`,
+              `- Gate: \`${summary.gate?.decision ?? 'n/a'}\` (${summary.gate?.acceptedPositive === true ? 'accepted positive' : 'not accepted'})`,
+              `- Arm B injections: ${summary.injections?.armBRunsWithInjection ?? 0} / ${summary.injections?.armBRuns ?? 0} runs`,
+            );
+          }
+          process.stdout.write(`${lines.join('\n')}\n`);
+          NODE
