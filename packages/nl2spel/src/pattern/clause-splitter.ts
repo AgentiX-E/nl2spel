@@ -158,6 +158,38 @@ function nextConnector(
   return null;
 }
 
+const TRAILING_SEPARATORS = new Set([
+  '，',
+  ',',
+  '。',
+  '.',
+  '!',
+  '！',
+  '?',
+  '？',
+  ';',
+  '；',
+  ':',
+  '：',
+]);
+
+/**
+ * Strip trailing punctuation and whitespace from `input` in linear time.
+ *
+ * A regular expression such as `/[...,\s]+$/` backtracks polynomially when the
+ * input ends in a long run of separators and then a non-separator, so CodeQL
+ * flags it as a ReDoS risk. The scan below is O(n) with no backtracking.
+ */
+function trimTrailingSeparators(input: string): string {
+  let end = input.length;
+  while (end > 0) {
+    const ch = input.charAt(end - 1);
+    if (!TRAILING_SEPARATORS.has(ch) && ch.trim() !== '') break;
+    end -= 1;
+  }
+  return end === input.length ? input : input.slice(0, end);
+}
+
 /**
  * Split `input` on its top-level logical connectors.
  *
@@ -167,7 +199,7 @@ function nextConnector(
 export function splitClauses(input: string): Clause[] {
   // Trailing punctuation does not introduce a clause: `金额大于1000,` is one
   // condition, not a condition plus an empty fragment.
-  const scanned = input.replace(/[，,。.!！?？;；:：\s]+$/, '');
+  const scanned = trimTrailingSeparators(input);
   const clauses: Clause[] = [];
   let start = 0;
   let connector: 'and' | 'or' = 'and';

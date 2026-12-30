@@ -41,6 +41,15 @@ describe('splitClauses', () => {
   it('does not treat 和 as a conjunction', () => {
     // A range separator, not a conjunction.
     expect(texts('价格在10和20之间')).toEqual(['价格在10和20之间']);
+    // Chinese numerals are not ASCII digits, so the range must be detected
+    // from the surrounding 在…之间 context instead of the digit guard.
+    expect(texts('年龄在十八和六十之间')).toEqual(['年龄在十八和六十之间']);
+    expect(texts('价格在十和二十之间')).toEqual(['价格在十和二十之间']);
+  });
+
+  it('strips trailing punctuation and whitespace before splitting', () => {
+    expect(texts('金额大于1000，')).toEqual(['金额大于1000']);
+    expect(texts('金额大于1000。 ')).toEqual(['金额大于1000']);
   });
 
   it('does not split the `and` of an English range expression', () => {
