@@ -203,7 +203,7 @@ function escapeAttribute(value: string): string {
 function neutralizeFence(text: string): string {
   const escaped = text.replace(/<(\/?\s*microglia-untrusted-reference)/gi, '&lt;$1');
   return escaped.replace(/(\/\s*microglia-untrusted-reference\s*>)/gi, (match) =>
-    match === '>' ? match : match.replace('>', '&gt;'),
+    match === '>' ? match : match.replace(/>/g, '&gt;'),
   );
 }
 
