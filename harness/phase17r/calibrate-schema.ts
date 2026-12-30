@@ -205,6 +205,56 @@ const PROBES: readonly CalibrationProbe[] = [
     query: "tickets where status equals 'open' && age > 7",
     schema: SYNONYM_ROOT_SCHEMA,
   },
+  {
+    id: 'C08',
+    hypothesis: 'flat-vars: label membership + boolean flag',
+    query: "tickets where the labels include 'vip' && the escalation flag is false",
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C09',
+    hypothesis: 'flat-vars: SLA + priority disjunction',
+    query: "tickets where the sla is under 4 hours || the priority equals 'urgent'",
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C10',
+    hypothesis: 'flat-vars: negated status',
+    query: "tickets where !(the status equals 'closed')",
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C11',
+    hypothesis: 'flat-vars: numeric-only conjunction',
+    query: 'tickets where the age is at least 3 && the age is at most 10',
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C12',
+    hypothesis: 'flat-vars: three-field conjunction with boolean',
+    query:
+      "tickets where the priority equals 'urgent' && the status is not 'closed' && the escalation flag is false",
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C13',
+    hypothesis: 'flat-vars: grouped disjunction',
+    query:
+      "tickets where (the status equals 'open' || the status equals 'pending') && the age is greater than 3",
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C14',
+    hypothesis: 'flat-vars: reopen count comparison',
+    query: 'tickets where the ticket was reopened more than 2 times && the status is not closed',
+    schema: FLAT_VARS_SCHEMA,
+  },
+  {
+    id: 'C15',
+    hypothesis: 'flat-vars: assignee disjunction',
+    query: "tickets where the assignee equals 'carol' || the assignee equals 'dave'",
+    schema: FLAT_VARS_SCHEMA,
+  },
 ];
 
 // ------------------------------------------------------------
