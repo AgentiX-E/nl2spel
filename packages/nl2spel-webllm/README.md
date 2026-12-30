@@ -4,7 +4,7 @@
 >
 > GBNF grammar generator · 4 optimized models · Zero API cost · WebLLM handles GPU detection natively
 
-[![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
+[![npm](https://img.shields.io/badge/npm-1.5.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel-webllm)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel-webllm/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 

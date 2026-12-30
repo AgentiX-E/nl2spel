@@ -68,7 +68,7 @@ GBNF grammars are generated for engines that accept llama.cpp grammar constraint
 
 | Package | Description | Tests | Runtime dependencies |
 |---|---|---|---|
-| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1205 | `@agentix-e/spel-ts` ^2.0.2 |
+| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1210 | `@agentix-e/spel-ts` ^2.0.2 |
 | [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 80 (+17 optional live integration tests) | peer `@agentix-e/nl2spel` |
 | [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 92 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
 
@@ -83,11 +83,12 @@ All test counts are the numbers reported by `pnpm -r run test` on the current tr
 
 ### Installation
 
-The packages are not published to npm yet; use the workspace build (`pnpm build`) or a packed tarball for now.
+All three packages are published to npm and share one version:
 
 ```bash
-pnpm install
-pnpm build
+npm install @agentix-e/nl2spel       # core engine
+npm install @agentix-e/nl2spel-openai  # optional: OpenAI-compatible LLM provider
+npm install @agentix-e/nl2spel-webllm  # optional: browser-local WebLLM provider
 ```
 
 ### Basic Usage
@@ -180,7 +181,7 @@ missed:
 
 | Gate | Current status |
 |---|---|
-| `@agentix-e/nl2spel` tests | 1205 passing |
+| `@agentix-e/nl2spel` tests | 1210 passing |
 | `@agentix-e/nl2spel-webllm` tests | 92 passing |
 | `@agentix-e/nl2spel-openai` tests | 80 passing, 17 optional live-API tests skipped without `DEEPSEEK_API_KEY` (the CI runner injects it, so all 97 run there) |
 | Coverage thresholds (statements / branches / functions / lines) | ≥ 95% in every package, every source file and every dimension |
@@ -249,6 +250,13 @@ Yes. Combine `@agentix-e/nl2spel` (offline patterns + templates) with `@agentix-
 
 ### How accurate is it?
 There is no independent accuracy benchmark to quote. Correctness is guarded by two complementary suites: `builtin-patterns.contract.test.ts` asserts each pattern reproduces its declared examples in isolation, and `nl-to-spel-corpus.test.ts` asserts the expression callers actually receive end to end, including compound sentences and refusals.
+
+## Versioning
+
+`@agentix-e/nl2spel`, `@agentix-e/nl2spel-openai` and `@agentix-e/nl2spel-webllm`
+share one version and are released together from a single `v*` tag. Both provider
+packages declare `@agentix-e/nl2spel` as a peer dependency at `>=<same version>`,
+so the installed provider always matches the core API it was tested against.
 
 ## Development
 

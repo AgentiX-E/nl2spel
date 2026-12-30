@@ -2,9 +2,9 @@
 
 > Natural Language → SpEL Core Engine
 >
-> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1205 tests · Chinese & English
+> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1210 tests · Chinese & English
 
-[![npm](https://img.shields.io/badge/npm-not%20published%20yet-lightgrey)](#)
+[![npm](https://img.shields.io/badge/npm-1.5.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 [![Coverage](https://img.shields.io/badge/coverage-report-blue)](https://agentix-e.github.io/nl2spel/coverage/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
@@ -84,7 +84,7 @@ target is missed.
 
 ## Verification
 
-- 1205 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
+- 1210 unit and corpus tests, ≥ 95% coverage (statements, branches, functions,
   lines) for the package and for every source file.
 - Offline evaluation harness: `pnpm --filter @agentix-e/nl2spel run eval` checks
   93 corpus cases plus 24 perturbations against a committed baseline.

@@ -4,6 +4,8 @@ All notable changes to the NL2SpEL project.
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-30
+
 ### Added
 
 - **Engine options that previously did nothing now take effect.** `debug`
@@ -61,6 +63,10 @@ All notable changes to the NL2SpEL project.
 
 ### Changed
 
+- **Unified package versioning.** `@agentix-e/nl2spel`,
+  `@agentix-e/nl2spel-openai` and `@agentix-e/nl2spel-webllm` are released
+  together at 1.5.0; both provider packages require `@agentix-e/nl2spel`
+  `>=1.5.0`. A metadata test keeps the versions and peer range in lockstep.
 - **`LLMGenerateOptions.retryDelayMs`** sets the base delay between retry
   attempts (default 1000 ms). OpenAI retries now use the same linear backoff as
   the shared contract expects; WebLLM honours `timeout`, `maxRetries` (default 0
@@ -128,10 +134,10 @@ All notable changes to the NL2SpEL project.
   SHAs. `pnpm audit` reports no known vulnerabilities.
 - `benchmark.mjs` now also measures template generation and validation, and exits
   non-zero when an SLO is missed so CI enforces it.
-- Test suite now spans 1164 core tests, 62 OpenAI-provider tests and 79 WebLLM
-  tests; the CI workflow runs the offline evaluation gate alongside coverage, and
-  the README, user guide, architecture notes and package READMEs are synchronised
-  with the implementation.
+- Test suite now spans 1210 core tests, 80 OpenAI-provider tests (+17 optional
+  live integration tests) and 92 WebLLM tests; the CI workflow runs the offline
+  evaluation gate alongside coverage, and the README, user guide, architecture
+  notes and package READMEs are synchronised with the implementation.
 
 ## [1.4.1] — 2026-09-14
 
