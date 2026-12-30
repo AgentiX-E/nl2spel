@@ -139,16 +139,19 @@ gh run watch
 gh run download <run-id> -n phase17-paired-results
 ```
 
-Local equivalent (requires a checkout of `AgentiX-E/microglia` at the pinned commit next to
-this repository and `DEEPSEEK_API_KEY` in the environment):
+Local equivalent (clones the pinned Microglia checkout into `microglia/` inside this
+repository, matching the workflow layout; requires `DEEPSEEK_API_KEY` in the environment
+for the live run and Node 22 with native TypeScript support):
 
 ```bash
 pnpm install --frozen-lockfile && pnpm -r build
-(cd ../microglia && pnpm install --frozen-lockfile && pnpm exec tsc -p packages/microglia/tsconfig.json)
+git clone https://github.com/AgentiX-E/microglia.git microglia
+git -C microglia checkout edf3438513a302a6574a01239b015a33e7a60d8b
+(cd microglia && pnpm install --frozen-lockfile && pnpm exec tsc -p packages/microglia/tsconfig.json)
 pnpm exec tsc -p harness/phase17/tsconfig.json
-NL2SPEL_ROOT=$PWD MICROGLIA_ROOT=$PWD/../microglia \
+NL2SPEL_ROOT=$PWD MICROGLIA_ROOT=$PWD/microglia \
   node --import ./harness/phase17/resolve-hooks.mjs harness/phase17/run-paired-live.ts --dry-run
-DEEPSEEK_API_KEY=... NL2SPEL_ROOT=$PWD MICROGLIA_ROOT=$PWD/../microglia \
+DEEPSEEK_API_KEY=... NL2SPEL_ROOT=$PWD MICROGLIA_ROOT=$PWD/microglia \
   node --import ./harness/phase17/resolve-hooks.mjs harness/phase17/run-paired-live.ts --output paired-results.json
 ```
 
