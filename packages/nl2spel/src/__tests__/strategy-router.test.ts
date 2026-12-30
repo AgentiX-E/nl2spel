@@ -315,7 +315,7 @@ describe('StrategyRouter', () => {
       };
 
       // This exercises the contextSchema branch in generate()
-      const result = await router.generate('订单金额大于1000', contextSchema);
+      const result = await router.generate('金额大于1000', contextSchema);
       expect(result).toBeDefined();
       expect(result.strategy).toBe('pattern');
     });

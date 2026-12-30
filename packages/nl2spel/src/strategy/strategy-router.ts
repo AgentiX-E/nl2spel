@@ -1,6 +1,11 @@
 import { PatternMatcher } from '../pattern/pattern-matcher.js';
 import { BUILTIN_PATTERNS } from '../pattern/builtin-patterns.js';
-import { decompose, splitClauses, UnconvertibleClauseError } from '../pattern/clause-splitter.js';
+import {
+  decompose,
+  splitClauses,
+  patternExpressesWholeSentence,
+  UnconvertibleClauseError,
+} from '../pattern/clause-splitter.js';
 import { IntentClassifier } from '../template/intent-classifier.js';
 import { TemplateEngine } from '../template/template-engine.js';
 import type { TemplateResult } from '../template/template-engine.js';
@@ -43,6 +48,9 @@ export interface StrategyMetadata {
   /** Template name (template strategy only) */
   templateName?: string;
 
+  /** Generated template expression (template strategy only) */
+  templateExpression?: string;
+
   /** LLM Provider name (llm strategy only) */
   providerName?: string;
 
@@ -81,6 +89,16 @@ export interface StrategyRouterConfig {
   maxCorrectionAttempts?: number;
 }
 
+/** Per-call overrides for settings the router normally takes from its config. */
+export interface GenerateRuntimeOptions {
+  /** Whether validation gates each layer (default true) */
+  enableValidation?: boolean;
+  /** Whether the LLM self-correction loop runs (default: router config) */
+  enableSelfCorrection?: boolean;
+  /** Language for the LLM prompt (default auto) */
+  language?: 'zh' | 'en';
+}
+
 export class StrategyRouter {
   private readonly patternMatcher: PatternMatcher;
   private readonly intentClassifier: IntentClassifier;
@@ -115,8 +133,15 @@ export class StrategyRouter {
     nl: string,
     contextSchema?: ContextSchema,
     forceLLMProvider?: string,
+    runtime: GenerateRuntimeOptions = {},
   ): Promise<StrategyResult> {
     const startTime = Date.now();
+    const validationEnabled = runtime.enableValidation ?? true;
+    const isValid = async (expression: string): Promise<boolean> => {
+      if (!validationEnabled) return true;
+      const validation = await this.validationPipeline.validate(expression, contextSchema);
+      return validation.valid;
+    };
 
     if (contextSchema) {
       this.templateEngine.setContext(contextSchema);
@@ -128,9 +153,9 @@ export class StrategyRouter {
     // answer `金额大于1000且订单已确认` with `#amount > 1000` and silently drop
     // the second requirement.
     //
-    // A pattern tagged `logic` is the exception. It expresses a conjunction or a
-    // disjunction as a single SpEL expression (`a and b` -> `(a) and (b)`), so it
-    // does represent the whole sentence and is preferred over decomposition —
+    // A pattern tagged `logic` or `elvis` is the exception. It expresses a
+    // conjunction, a disjunction or a default value as a single SpEL expression,
+    // so it does represent the whole sentence and is preferred over decomposition —
     // without this, `a and b` would be split into the clauses `a` and `b`, neither
     // of which any pattern converts.
     const isCompound = splitClauses(nl).length > 1;
@@ -140,12 +165,10 @@ export class StrategyRouter {
     const wholeIsFaithful =
       wholeMatch.matched &&
       wholeMatch.confidence >= this.config.patternMinConfidence! &&
-      (!isCompound || (wholeMatch.pattern?.tags.includes('logic') ?? false));
+      (!isCompound || patternExpressesWholeSentence(wholeMatch.pattern));
 
     if (wholeIsFaithful) {
-      const validation = await this.validationPipeline.validate(wholeMatch.spel!, contextSchema);
-
-      if (validation.valid) {
+      if (await isValid(wholeMatch.spel!)) {
         return {
           expression: wholeMatch.spel!,
           strategy: 'pattern',
@@ -158,20 +181,14 @@ export class StrategyRouter {
       // Pattern result validation failed, try AutoFix
       try {
         const afResult = this.autoFixer.fix(wholeMatch.spel!);
-        if (afResult.wasFixed) {
-          const afValidation = await this.validationPipeline.validate(
-            afResult.expression,
-            contextSchema,
-          );
-          if (afValidation.valid) {
-            return {
-              expression: afResult.expression,
-              strategy: 'pattern',
-              confidence: wholeMatch.confidence * 0.95,
-              metadata: { patternId: wholeMatch.pattern?.id },
-              latencyMs: Date.now() - startTime,
-            };
-          }
+        if (afResult.wasFixed && (await isValid(afResult.expression))) {
+          return {
+            expression: afResult.expression,
+            strategy: 'pattern',
+            confidence: wholeMatch.confidence * 0.95,
+            metadata: { patternId: wholeMatch.pattern?.id },
+            latencyMs: Date.now() - startTime,
+          };
         }
       } catch {
         // AutoFix failed, fall through to template/LLM layers
@@ -187,20 +204,14 @@ export class StrategyRouter {
         clauseFailure = error;
       }
 
-      if (decomposition) {
-        const validation = await this.validationPipeline.validate(
-          decomposition.expression,
-          contextSchema,
-        );
-        if (validation.valid) {
-          return {
-            expression: decomposition.expression,
-            strategy: 'pattern',
-            confidence: decomposition.confidence,
-            metadata: { clauses: decomposition.clauses },
-            latencyMs: Date.now() - startTime,
-          };
-        }
+      if (decomposition && (await isValid(decomposition.expression))) {
+        return {
+          expression: decomposition.expression,
+          strategy: 'pattern',
+          confidence: decomposition.confidence,
+          metadata: { clauses: decomposition.clauses },
+          latencyMs: Date.now() - startTime,
+        };
       }
       // A clause that could not be converted, or a joined expression that did not
       // validate, must NOT fall back to a whole-sentence match by a non-`logic`
@@ -221,31 +232,29 @@ export class StrategyRouter {
     if (
       templateResult &&
       templateResult.confidence >= this.config.templateMinConfidence! &&
-      templateResult.unfilledSlots.length === 0
+      templateResult.unfilledSlots.length === 0 &&
+      (await isValid(templateResult.expression))
     ) {
-      // Validate template result
-      const validation = await this.validationPipeline.validate(
-        templateResult.expression,
-        contextSchema,
-      );
-
-      if (validation.valid) {
-        return {
-          expression: templateResult.expression,
-          strategy: 'template',
-          confidence: templateResult.confidence,
-          metadata: {
-            intent: templateResult.intent,
-            templateName: templateResult.templateName,
-          },
-          latencyMs: Date.now() - startTime,
-        };
-      }
+      return {
+        expression: templateResult.expression,
+        strategy: 'template',
+        confidence: templateResult.confidence,
+        metadata: {
+          intent: templateResult.intent,
+          templateName: templateResult.templateName,
+          templateExpression: templateResult.expression,
+        },
+        latencyMs: Date.now() - startTime,
+      };
     }
 
     // ---------- Layer 2: LLM ----------
     // Build prompt
-    const prompt = this.promptBuilder.build(nl, contextSchema);
+    const prompt = this.promptBuilder.build(
+      nl,
+      contextSchema,
+      runtime.language ? { language: runtime.language } : {},
+    );
 
     // Get available providers
     let providers = await this.providerRegistry.getPrioritized();
@@ -275,7 +284,9 @@ export class StrategyRouter {
         let corrections = 0;
 
         // Self-Correction loop
-        if (this.config.enableSelfCorrection && contextSchema) {
+        const selfCorrectionEnabled =
+          runtime.enableSelfCorrection ?? this.config.enableSelfCorrection;
+        if (selfCorrectionEnabled && contextSchema) {
           const correctionLoop = new SelfCorrectionLoop(
             {
               maxAttempts: this.config.maxCorrectionAttempts,

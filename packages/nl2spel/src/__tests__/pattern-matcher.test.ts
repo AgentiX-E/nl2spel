@@ -404,7 +404,7 @@ describe('PatternMatcher', () => {
     it('订单列表为空', () => {
       const r = createMatcher().match('订单列表为空');
       expect(r.matched).toBe(true);
-      expect(r.spel).toBe('#订单列表 == null');
+      expect(r.spel).toBe('#订单列表.isEmpty()');
     });
 
     it('items is empty', () => {
@@ -434,14 +434,15 @@ describe('PatternMatcher', () => {
     it('数组长度大于3', () => {
       const r = createMatcher().match('数组长度大于3');
       expect(r.matched).toBe(true);
-      expect(r.spel).toBe('#数组长度 > 3');
+      expect(r.spel).toBe('#items.size() > 3');
     });
 
     it('订单列表数量大于10', () => {
       const r = createMatcher().match('订单列表数量大于10');
       expect(r.matched).toBe(true);
-      // CN-CMP-GT outranks CN-COLL-SIZE, so the whole field is compared, not size()
-      expect(r.spel).toBe('#订单列表数量 > 10');
+      // A collection field with an explicit count reads as a size check, not
+      // as a comparison against a property literally named 订单列表数量.
+      expect(r.spel).toBe('#订单列表.size() > 10');
     });
   });
 
@@ -563,7 +564,7 @@ describe('PatternMatcher', () => {
     it('item为true', () => {
       const r = createMatcher().match('item为true');
       expect(r.matched).toBe(true);
-      expect(r.spel).toBe("#item == 'true'");
+      expect(r.spel).toBe('#item == true');
     });
 
     it('是否已支付', () => {

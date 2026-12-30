@@ -320,7 +320,7 @@ export class ValidationPipeline {
     const structural = maskStringLiterals(expression);
 
     // Check for tautology/contradiction like `x == x`
-    const selfCompare = /(#\w+(?:\.\w+)*)\s*==\s*\1/;
+    const selfCompare = /(#[\p{L}\p{N}_$]+(?:\.[\p{L}\p{N}_$]+)*)\s*==\s*\1/u;
     if (selfCompare.test(structural)) {
       warnings.push({
         code: 'SEM-SELF_COMPARE',
@@ -421,7 +421,7 @@ export class ValidationPipeline {
     }
 
     // Validate Bean references
-    const beanMatch = structural.match(/@(\w+)/g);
+    const beanMatch = structural.match(/@[\p{L}\p{N}_]+/gu);
     if (beanMatch) {
       for (const b of beanMatch) {
         const beanName = b.slice(1);
@@ -561,8 +561,15 @@ export class ValidationPipeline {
     const refs: string[] = [];
     const dottedHeads = new Set<string>();
 
+    // SpEL identifiers accept any Unicode letter, so a field reference can be
+    // `#订单金额` or `#order.金额`. Restricting the scan to ASCII `\w` made the
+    // context stage blind to every Chinese reference and report it as unknown.
+    const identifier = '[\\p{L}\\p{N}_$]';
+
     // #root.field pattern
-    const varMatch = expression.matchAll(/#(\w+(?:\.\w+(?:\.\w+)?)?)/g);
+    const varMatch = expression.matchAll(
+      new RegExp(`#(${identifier}+(?:\\.${identifier}+){0,2})`, 'gu'),
+    );
     for (const m of varMatch) {
       const ref = `#${m[1]!}`;
       if (!refs.includes(ref)) {
@@ -574,7 +581,7 @@ export class ValidationPipeline {
     }
 
     // #variable pattern
-    const simpleMatch = expression.matchAll(/#(\w+)(?!\w*\()/g);
+    const simpleMatch = expression.matchAll(new RegExp(`#(${identifier}+)`, 'gu'));
     for (const m of simpleMatch) {
       const ref = `#${m[1]!}`;
       if (dottedHeads.has(ref)) continue;

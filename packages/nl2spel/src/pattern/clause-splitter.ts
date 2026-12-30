@@ -168,6 +168,19 @@ export function splitClauses(input: string): Clause[] {
 }
 
 /**
+ * Whether a matched pattern already expresses the whole sentence as one SpEL
+ * expression, so decomposing it would be wrong.
+ *
+ * `logic` patterns join their operands themselves (`a and b` -> `(a) and (b)`),
+ * and `elvis` patterns read a disjunction as a default value
+ * (`name or Guest` -> `name ?: 'Guest'`). Both are whole-sentence answers; a
+ * comparison pattern that matches a prefix is not.
+ */
+export function patternExpressesWholeSentence(pattern?: { tags: readonly string[] }): boolean {
+  return pattern !== undefined && pattern.tags.some((tag) => tag === 'logic' || tag === 'elvis');
+}
+
+/**
  * Group clauses so that `and` binds tighter than `or`, matching SpEL's grammar
  * where `or_expression` is a sequence of `and_expression`s.
  *

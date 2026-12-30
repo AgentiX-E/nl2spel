@@ -232,7 +232,7 @@ const TEMPLATE_LIBRARY: Record<NLIntent, TemplateEntry[]> = {
   [NLIntent.RANGE]: [
     {
       name: 'RANGE-BETWEEN',
-      template: '#{root}.{field} between {{{min}, {max}}}',
+      template: '#{root}.{field} between {{min}, {max}}',
       conditions: { entityCount: { min: 1 } },
       confidence: 0.9,
     },
@@ -391,6 +391,12 @@ export class TemplateEngine {
     const isNegated = polarity === 'negated';
 
     for (const template of templates) {
+      // Boolean templates have no conditions to separate them, so their shape is
+      // checked against the input: otherwise any sentence containing "是" was
+      // read as a boolean property and answered `#order.status == true` for
+      // "订单状态是已发货".
+      if (!this.templateAcceptsInput(template, input)) continue;
+
       const conditions = template.conditions;
       let score = 0;
 
@@ -425,6 +431,28 @@ export class TemplateEngine {
     }
 
     return bestTemplate;
+  }
+
+  /**
+   * Whether a template's surface form matches the input.
+   *
+   * Only the boolean templates need this: they carry no conditions and were
+   * selected by library order alone, so every phrase mentioning "是" or "is"
+   * became `== true`. A truth assertion needs an explicit truth word (or an
+   * explicit `== true`), and a bare field check needs the question form.
+   */
+  private templateAcceptsInput(template: TemplateEntry, input: string): boolean {
+    const text = input.trim();
+    switch (template.name) {
+      case 'BOOL-IS_TRUE':
+        return /(?:\btrue\b|真|yes|为true|为真|是true|是\s*true)/i.test(text);
+      case 'BOOL-IS_FALSE':
+        return /(?:\bfalse\b|假|\bno\b|为false|为假|是false|是\s*false)/i.test(text);
+      case 'BOOL-FIELD':
+        return /^(?:是否|is\s+)/i.test(text);
+      default:
+        return true;
+    }
   }
 
   private fillTemplate(
@@ -577,6 +605,13 @@ export class TemplateEngine {
     for (const token of tokens) {
       if (!FIELD_STOPWORDS.has(token.toLowerCase())) return token;
     }
+
+    // A bare Chinese question ("是否已支付") names its field after the marker.
+    // The English "is" is deliberately not stripped: "is null" and "is empty"
+    // are null predicates whose subject is the neutral default, not a field
+    // named "null".
+    const question = input.match(/^是否(.+?)(?:吗|呢|\?|？)?$/);
+    if (question?.[1]?.trim()) return question[1].trim();
 
     return 'value';
   }

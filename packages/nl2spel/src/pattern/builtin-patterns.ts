@@ -166,7 +166,11 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
 
   {
     id: 'CN-EQ-STATUS',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:等于|是|为)\s*(?<value>[^\s，,、]+)$/,
+    // `是` must not be the first character of `是否` ("账号是否是Admin类型"
+    // asks for a type), nor may the field swallow a preceding `是否`. The
+    // boolean literals are also excluded so CN-BOOL-* can answer them.
+    match:
+      /^(?!.*是否)(?<field>[^\s，,、]+?)\s*(?:等于|是(?!否)|为)\s*(?!(?:true|false|真|假)$)(?<value>[^\s，,、]+)$/i,
     spelTemplate: "#{field} == '{value}'",
     slots: { value: { key: 'value', type: 'string' } },
     priority: 85,
@@ -241,7 +245,13 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
 
   {
     id: 'CN-PERM-ROLE',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:是|拥有|有)\s*(?<role>[^\s，,、]+?)(?:角色|权限)?$/,
+    // A permission phrase names a user/account or an explicit role/permission.
+    // Matching every `<subject>是<value>` sentence turned equality rules such
+    // as "订单状态是已发货" into `hasRole('已发货')` and "账号是否是Admin类型"
+    // into `hasRole('否是Admin类型')`, shadowing CN-EQ-STATUS and
+    // CN-TYPE-INSTANCEOF. The lookahead requires one of those signals.
+    match:
+      /^(?=(?:.*(?:用户|角色|权限|拥有|具有)))(?<field>[^\s，,、]+?)\s*(?:是|拥有|具有|有)\s*(?<role>[^\s，,、]+?)(?:角色|权限)?$/,
     spelTemplate: "hasRole('{role}')",
     slots: { role: { key: 'role', type: 'string' } },
     priority: 86,
@@ -292,10 +302,15 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
 
   {
     id: 'CN-COLL-EMPTY',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:为空|是空的|没有|无)\s*(?:元素|数据|项)?$/,
+    // A collection check names a collection. Without the lookahead this
+    // pattern read every `X为空` sentence as `#X.isEmpty()`, so it needs the
+    // collection signal and it sits above CN-NULL-IS for the sentences that
+    // carry one ("订单列表为空" is not a null check).
+    match:
+      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:为空|是空的|没有|无)\s*(?:元素|数据|项)?$/,
     spelTemplate: '#{field}.isEmpty()',
     slots: {},
-    priority: 89,
+    priority: 99,
     tags: ['collection', 'isEmpty'],
     examples: [{ nl: '订单列表为空', spel: '#订单列表.isEmpty()' }],
     difficulty: 'easy',
@@ -314,10 +329,11 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-COLL-NOTEMPTY',
-    match: /^(?<field>[^\s，,、]+?)\s*(?:不为空|有)\s*(?:元素|数据|项)?$/,
+    match:
+      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:不为空|有)\s*(?:元素|数据|项)?$/,
     spelTemplate: '!#{field}.isEmpty()',
     slots: {},
-    priority: 89,
+    priority: 99,
     tags: ['collection', 'isNotEmpty'],
     examples: [{ nl: '订单列表有数据', spel: '!#订单列表.isEmpty()' }],
     difficulty: 'easy',
@@ -358,14 +374,17 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
   },
   {
     id: 'CN-COLL-SIZE',
+    // The lookahead keeps `<collection><count>…` on `.size()`; a scalar count
+    // field ("订单数量大于10") is not collection-specific and is left to
+    // CN-CMP-GT. The priority outranks CN-CMP-GT for the same reason.
     match:
-      /^(?<field>[^\s，,、]+?)\s*(?:数量|个数|大小|长度)\s*(?<op>大于|>|超过|小于|<|等于|==)\s*(?<value>\d+)/,
+      /^(?=[^\s，,、]*(?:列表|数组|集合|清单|items|list|collection|tags|array))(?<field>[^\s，,、]+?)\s*(?:数量|个数|大小|长度)\s*(?<op>大于|>|超过|小于|<|等于|==)\s*(?<value>\d+)/,
     spelTemplate: '#{field}.size() {op} {value}',
     slots: {
       value: { key: 'value', type: 'number', transform: 'toNumber' },
       op: { key: 'op', type: 'literal' },
     },
-    priority: 85,
+    priority: 93,
     tags: ['collection', 'size'],
     examples: [{ nl: '订单列表数量大于10', spel: '#订单列表.size() > 10' }],
     difficulty: 'medium',
@@ -637,32 +656,29 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
 
   {
     id: 'CN-BOOL-TRUE',
-    // "用户是VIP" asserts the subject through a Latin marker, so accept either a
-    // truth word or a Latin word. A fully open marker would fire on function
-    // words ("一个非常…"), and the lookbehind keeps a negator out of the field
-    // ("用户不" is not the subject).
-    match:
-      /^(?<field>[^\s，,、]+?)(?<![不非])\s*(?:是|为|等于|==)\s*(?:true|真|是|yes|[A-Za-z]\w*)$/,
+    // The value must be an explicit truth word: accepting any Latin word made
+    // "订单状态是shipped" read as `#订单状态 == true` in isolation. The
+    // lookbehind keeps a negator out of the field ("用户不" is not the subject).
+    match: /^(?<field>[^\s，,、]+?)(?<![不非])\s*(?:是|为|等于|==)\s*(?:true|真|yes)$/i,
     spelTemplate: '#{field} == true',
     slots: {},
-    priority: 74,
+    priority: 76,
     tags: ['boolean', 'isTrue'],
-    examples: [{ nl: '用户是VIP', spel: '#用户 == true' }],
+    examples: [{ nl: '开关是true', spel: '#开关 == true' }],
     difficulty: 'easy',
     confidence: 0.92,
   },
   {
     id: 'CN-BOOL-FALSE',
-    // Mirror of CN-BOOL-TRUE. The marker stays narrow so that function words
-    // ("非常…") do not match, and the lookbehind keeps "不是有效" with
-    // CN-LOGIC-NOT instead of capturing "不" as the field.
-    match:
-      /^(?<field>[^\s，,、]+?)(?<![不非])\s*(?:不是|非|为|是|等于|==)\s*(?:false|假|否|no|[A-Za-z]\w*)$/,
+    // Mirror of CN-BOOL-TRUE: a narrow falsity word keeps "订单状态是shipped"
+    // out, and the lookbehind keeps "不是有效" with CN-LOGIC-NOT instead of
+    // capturing "不" as the field.
+    match: /^(?<field>[^\s，,、]+?)(?<![不非])\s*(?:不是|非|为|是|等于|==)\s*(?:false|假|否|no)$/i,
     spelTemplate: '#{field} == false',
     slots: {},
-    priority: 73,
+    priority: 76,
     tags: ['boolean', 'isFalse'],
-    examples: [{ nl: '用户不是VIP', spel: '#用户 == false' }],
+    examples: [{ nl: '开关是false', spel: '#开关 == false' }],
     difficulty: 'easy',
     confidence: 0.92,
   },
@@ -772,7 +788,7 @@ export const BUILTIN_PATTERNS: PatternDefinition[] = [
     match: /^不是\s*(?<expr>.+)/,
     spelTemplate: '!({expr})',
     slots: { expr: { key: 'expr', type: 'variable' } },
-    priority: 62,
+    priority: 88,
     tags: ['logic', 'not'],
     examples: [{ nl: '不是有效', spel: '!(有效)' }],
     difficulty: 'easy',

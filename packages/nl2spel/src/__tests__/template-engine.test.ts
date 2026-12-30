@@ -270,8 +270,8 @@ describe('TemplateEngine', () => {
 
     it('should detect user root for user-related input', () => {
       const engine = createEngine();
-      const intent = classifier.classify('用户是VIP');
-      const result = engine.generate('用户是VIP', intent);
+      const intent = classifier.classify('用户有效是true');
+      const result = engine.generate('用户有效是true', intent);
       expect(result).not.toBeNull();
       expect(result!.expression).toContain('#user');
     });

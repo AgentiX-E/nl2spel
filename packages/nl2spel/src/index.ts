@@ -83,6 +83,7 @@ export type {
   StrategyResult,
   StrategyMetadata,
   StrategyRouterConfig,
+  GenerateRuntimeOptions,
 } from './strategy/strategy-router.js';
 
 // NL2Spel Engine

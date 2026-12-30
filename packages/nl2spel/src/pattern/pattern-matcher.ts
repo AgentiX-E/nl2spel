@@ -291,7 +291,14 @@ export class PatternMatcher {
   }
 
   /**
-   * Template filling and value transformation
+   * Template filling and value transformation.
+   *
+   * Substitution is done in one pass with a replacer function rather than a
+   * chain of `String.prototype.replace` calls: a string replacement treats
+   * `$&`, `$1` and `$'` in the *value* as replacement patterns, so a slot whose
+   * value was `$100` corrupted the expression, and a later global cleanup pass
+   * could strip `{x}` that was data rather than a placeholder. Substituting
+   * once means a value is emitted literally and is never rescanned.
    */
   private fillTemplate(
     pattern: PatternDefinition,
@@ -299,7 +306,6 @@ export class PatternMatcher {
     originalInput: string,
     _matchResult: RegExpExecArray,
   ): { expression: string; unmappedFields: string[] } {
-    let result = pattern.spelTemplate;
     const hasFieldSlot = 'field' in slots;
     const unmappedFields: string[] = [];
 
@@ -323,49 +329,41 @@ export class PatternMatcher {
     // root: infer from input
     const root = this.inferRoot(originalInput);
 
-    result = result.replace(/\{field\}/g, field);
-    result = result.replace(/\{root\}/g, root);
+    const values: Record<string, string> = {
+      field,
+      root,
+      op: this.resolveOperator(originalInput),
+    };
 
-    // Replace operator placeholder {op}
-    if (originalInput.includes('>=') || originalInput.includes('≥')) {
-      result = result.replace(/\{op\}/g, '>=');
-    } else if (originalInput.includes('<=') || originalInput.includes('≤')) {
-      result = result.replace(/\{op\}/g, '<=');
-    } else if (originalInput.includes('!=') || originalInput.includes('≠')) {
-      result = result.replace(/\{op\}/g, '!=');
-    } else if (
-      originalInput.includes('>') ||
-      originalInput.includes('大于') ||
-      originalInput.includes('超过')
-    ) {
-      result = result.replace(/\{op\}/g, '>');
-    } else if (
-      originalInput.includes('<') ||
-      originalInput.includes('小于') ||
-      originalInput.includes('低于')
-    ) {
-      result = result.replace(/\{op\}/g, '<');
-    } else {
-      result = result.replace(/\{op\}/g, '>');
-    }
-
-    // Replace specific slots
     for (const [key, value] of Object.entries(slots)) {
-      if (key === 'field') continue; // field already handled
+      // Built-in placeholders are resolved above; `field` was already resolved
+      // under the field policy and `root` is a root name, not a property.
+      if (key === 'field' || key === 'root' || key === 'op') continue;
       const def = pattern.slots[key];
       let transformedValue = value;
-
       if (def?.transform === 'toNumber') {
         const cnNumber = ChineseNumberParser.parseSafe(value);
         transformedValue = cnNumber !== null ? String(cnNumber) : value;
       }
-
-      result = result.replace(`{${key}}`, transformedValue ?? '');
+      values[key] = transformedValue;
     }
 
-    // Clean up unfilled placeholders
-    result = result.replace(/\{[a-zA-Z_]+\}/g, '');
+    const expression = pattern.spelTemplate
+      .replace(/\{(\w+)\}/g, (_match, key: string) => values[key] ?? '')
+      .trim();
 
-    return { expression: result.trim(), unmappedFields };
+    return { expression, unmappedFields };
+  }
+
+  /**
+   * Resolve the `{op}` placeholder from the comparison wording in the input.
+   */
+  private resolveOperator(input: string): string {
+    if (input.includes('>=') || input.includes('≥')) return '>=';
+    if (input.includes('<=') || input.includes('≤')) return '<=';
+    if (input.includes('!=') || input.includes('≠')) return '!=';
+    if (input.includes('>') || input.includes('大于') || input.includes('超过')) return '>';
+    if (input.includes('<') || input.includes('小于') || input.includes('低于')) return '<';
+    return '>';
   }
 }

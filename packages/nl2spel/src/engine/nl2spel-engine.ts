@@ -1,9 +1,15 @@
-import { StrategyRouter, type StrategyRouterConfig } from '../strategy/strategy-router.js';
+import {
+  StrategyRouter,
+  type StrategyRouterConfig,
+  type StrategyMetadata,
+} from '../strategy/strategy-router.js';
 import { ProviderRegistry } from '../provider/provider-registry.js';
 import type { LLMProvider } from '../provider/llm-provider.js';
 import type { PatternDefinition } from '../pattern/pattern-definition.js';
-import { splitClauses } from '../pattern/clause-splitter.js';
+import { splitClauses, patternExpressesWholeSentence } from '../pattern/clause-splitter.js';
+import type { PatternMatchResult } from '../pattern/pattern-matcher.js';
 import { IntentClassifier } from '../template/intent-classifier.js';
+import type { IntentResult } from '../template/intent-classifier.js';
 import { ContextExtractor } from '../context/context-extractor.js';
 import type { ContextSchema, SpelEvaluator } from '@agentix-e/spel-ts';
 
@@ -106,14 +112,19 @@ export interface ExplainResult {
   alternatives: string[];
 }
 
+/** Default minimum confidence for a returned expression. */
+const DEFAULT_MIN_CONFIDENCE = 0.5;
+
 export class NL2SpelEngine {
   private readonly router: StrategyRouter;
   private readonly providerRegistry: ProviderRegistry;
+  private readonly config: StrategyRouterConfig;
   private evaluatorInstance: SpelEvaluator | null = null;
 
   constructor(config: StrategyRouterConfig = {}) {
     this.providerRegistry = new ProviderRegistry();
     this.router = new StrategyRouter(this.providerRegistry, config);
+    this.config = config;
   }
 
   /**
@@ -173,71 +184,193 @@ export class NL2SpelEngine {
 
     // Offline mode
     if (options.offlineOnly) {
-      // A compound sentence is decomposed rather than matched whole, because the
-      // comparison patterns match a prefix of their input: matching whole would
-      // answer `金额大于1000且订单已确认` with `#amount > 1000` and silently drop
-      // the second requirement. A pattern tagged `logic` expresses the whole
-      // sentence already, so it is preferred over decomposition.
-      const patternMatcher = this.router.getPatternMatcher();
-      const patternResult = patternMatcher.match(nl);
-      const isCompound = splitClauses(nl).length > 1;
-      const wholeIsFaithful =
-        patternResult.matched && (patternResult.pattern?.tags.includes('logic') ?? false);
-
-      if (isCompound && !wholeIsFaithful) {
-        // Throws UnconvertibleClauseError, naming the clause it could not convert,
-        // rather than returning a partial rule.
-        const decomposition = this.router.decomposeClauses(nl);
-        if (decomposition) {
-          return {
-            expression: decomposition.expression,
-            strategy: 'pattern',
-            confidence: decomposition.confidence,
-            latencyMs: Date.now() - startTime,
-          };
-        }
-        // A null result would mean no top-level connector after all, which
-        // `isCompound` has already ruled out. Falling through to the ordinary
-        // handling below is the safe answer regardless: refusing to answer is
-        // never worse than answering with a truncated rule.
-      }
-
-      if (patternResult.matched) {
-        return {
-          expression: patternResult.spel!,
-          strategy: 'pattern',
-          confidence: patternResult.confidence,
-          latencyMs: Date.now() - startTime,
-        };
-      }
-
-      const classifier = new IntentClassifier();
-      const intentResult = classifier.classify(nl);
-      const templateEngine = this.router.getTemplateEngine();
-      if (contextSchema) templateEngine.setContext(contextSchema);
-      const templateResult = templateEngine.generate(nl, intentResult);
-
-      if (templateResult) {
-        return {
-          expression: templateResult.expression,
-          strategy: 'template',
-          confidence: templateResult.confidence,
-          latencyMs: Date.now() - startTime,
-        };
-      }
-
-      throw new Error('Cannot generate expression offline: no pattern or template matched.');
+      return this.generateOffline(nl, contextSchema, options, startTime);
     }
 
     // Route generation
-    const result = await this.router.generate(nl, contextSchema, options.preferredProvider);
+    const result = await this.router.generate(nl, contextSchema, options.preferredProvider, {
+      enableValidation: options.enableValidation,
+      enableSelfCorrection: options.enableSelfCorrection,
+      language: options.language,
+    });
 
-    return {
-      expression: result.expression,
-      strategy: result.strategy,
-      confidence: result.confidence,
+    return this.finalize(
+      nl,
+      result.expression,
+      result.strategy,
+      result.confidence,
+      result.metadata,
+      options,
+      startTime,
+      contextSchema,
+    );
+  }
+
+  /**
+   * Offline generation — pattern and template layers only.
+   */
+  private async generateOffline(
+    nl: string,
+    contextSchema: ContextSchema | undefined,
+    options: GenerateOptions,
+    startTime: number,
+  ): Promise<GenerateResult> {
+    const patternMatcher = this.router.getPatternMatcher();
+    const patternResult = patternMatcher.match(nl);
+    const patternMinConfidence = this.config.patternMinConfidence ?? 0.7;
+    const templateMinConfidence = this.config.templateMinConfidence ?? 0.6;
+
+    // A compound sentence is decomposed rather than matched whole, because the
+    // comparison patterns match a prefix of their input: matching whole would
+    // answer `金额大于1000且订单已确认` with `#amount > 1000` and silently drop
+    // the second requirement. A pattern tagged `logic` or `elvis` expresses the
+    // whole sentence already, so it is preferred over decomposition.
+    const isCompound = splitClauses(nl).length > 1;
+    const wholeIsFaithful =
+      patternResult.matched &&
+      patternResult.confidence >= patternMinConfidence &&
+      (!isCompound || patternExpressesWholeSentence(patternResult.pattern));
+
+    if (isCompound && !wholeIsFaithful) {
+      // Throws UnconvertibleClauseError, naming the clause it could not convert,
+      // rather than returning a partial rule.
+      const decomposition = this.router.decomposeClauses(nl);
+      if (decomposition) {
+        return this.finalize(
+          nl,
+          decomposition.expression,
+          'pattern',
+          decomposition.confidence,
+          { clauses: decomposition.clauses },
+          options,
+          startTime,
+          contextSchema,
+        );
+      }
+      // A null result would mean no top-level connector after all, which
+      // `isCompound` has already ruled out. Falling through to the ordinary
+      // handling below is the safe answer regardless: refusing to answer is
+      // never worse than answering with a truncated rule.
+    }
+
+    if (wholeIsFaithful) {
+      return this.finalize(
+        nl,
+        patternResult.spel!,
+        'pattern',
+        patternResult.confidence,
+        { patternId: patternResult.pattern?.id },
+        options,
+        startTime,
+        contextSchema,
+      );
+    }
+
+    const classifier = new IntentClassifier();
+    const intentResult = classifier.classify(nl);
+    const templateEngine = this.router.getTemplateEngine();
+    if (contextSchema) templateEngine.setContext(contextSchema);
+    const templateResult = templateEngine.generate(nl, intentResult);
+
+    // A template with unfilled slots is a question for the LLM, not an answer:
+    // emitting `(${left}) and (${right})` would be a rule the caller cannot run.
+    if (
+      templateResult &&
+      templateResult.unfilledSlots.length === 0 &&
+      templateResult.confidence >= templateMinConfidence
+    ) {
+      return this.finalize(
+        nl,
+        templateResult.expression,
+        'template',
+        templateResult.confidence,
+        {
+          intent: templateResult.intent,
+          templateName: templateResult.templateName,
+          templateExpression: templateResult.expression,
+        },
+        options,
+        startTime,
+        contextSchema,
+      );
+    }
+
+    throw new Error('Cannot generate expression offline: no pattern or template matched.');
+  }
+
+  /**
+   * Apply the caller's confidence floor and attach debug information when
+   * requested.
+   */
+  private finalize(
+    nl: string,
+    expression: string,
+    strategy: string,
+    confidence: number,
+    metadata: StrategyMetadata,
+    options: GenerateOptions,
+    startTime: number,
+    _contextSchema?: ContextSchema,
+  ): GenerateResult {
+    const minConfidence = options.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
+    if (confidence < minConfidence) {
+      throw new Error(
+        `Generated expression confidence ${confidence} is below the minimum ${minConfidence}.`,
+      );
+    }
+
+    const result: GenerateResult = {
+      expression,
+      strategy,
+      confidence,
       latencyMs: Date.now() - startTime,
     };
+
+    if (options.debug) {
+      result.debugInfo = this.buildDebugInfo(nl, metadata);
+    }
+
+    return result;
+  }
+
+  /**
+   * Build the debug record for a completed generation.
+   */
+  private buildDebugInfo(nl: string, metadata: StrategyMetadata): DebugInfo {
+    const classifier = new IntentClassifier();
+    const intentResult = classifier.classify(nl);
+    const patternMatcher = this.router.getPatternMatcher();
+    const patternResult: PatternMatchResult = patternMatcher.match(nl);
+
+    const info: DebugInfo = {
+      patternMatch: {
+        matched: patternResult.matched,
+        ...(patternResult.pattern ? { patternId: patternResult.pattern.id } : {}),
+        ...(patternResult.spel ? { spel: patternResult.spel } : {}),
+      },
+      intent: {
+        primary: intentResult.primaryIntent,
+        complexity: intentResult.complexity,
+      },
+    };
+
+    if (metadata.templateName) {
+      info.template = {
+        expression: metadata.templateExpression,
+        templateName: metadata.templateName,
+      };
+    }
+    if (metadata.providerName) {
+      info.provider = {
+        name: metadata.providerName,
+        model: metadata.model ?? '',
+      };
+    }
+    if (metadata.corrections !== undefined) {
+      info.corrections = { attempts: metadata.corrections };
+    }
+
+    return info;
   }
 
   /**
@@ -255,7 +388,7 @@ export class NL2SpelEngine {
    */
   public async explain(nl: string, options: GenerateOptions = {}): Promise<ExplainResult> {
     const classifier = new IntentClassifier();
-    const intentResult = classifier.classify(nl);
+    const intentResult: IntentResult = classifier.classify(nl);
     const patternMatcher = this.router.getPatternMatcher();
     const patternResult = patternMatcher.match(nl);
     const allPatternResults = patternMatcher.matchAll(nl, 5);

@@ -119,15 +119,16 @@ describe('NL2SpelEngine', () => {
       expect(result.strategy).toBe('pattern');
     });
 
-    it('should return best-effort result offline for complex unmatched input', async () => {
+    it('should refuse rather than guess for unmatched input offline', async () => {
       const engine = new NL2SpelEngine();
-      // Even for unmatched input, offline mode should return something (template fallback)
-      const result = await engine.generate('xyzasdfqwerty1234567890!@#$ not matching anything', {
-        offlineOnly: true,
-      });
-      // Best effort: should return some expression
-      expect(result.expression).toBeTruthy();
-      expect(result.strategy).toBeTruthy();
+      // No pattern matches and the template layer cannot fill its slots. That is
+      // reported as an error instead of emitting a placeholder expression the
+      // caller cannot run.
+      await expect(
+        engine.generate('xyzasdfqwerty1234567890!@#$ not matching anything', {
+          offlineOnly: true,
+        }),
+      ).rejects.toThrow('Cannot generate expression offline');
     });
   });
 
@@ -198,7 +199,9 @@ describe('NL2SpelEngine', () => {
           root: {
             name: 'invoice',
             type: 'Invoice',
-            fields: { total: { type: 'number' as const } },
+            // The generated reference is `#订单金额`, so the schema has to declare
+            // that field; the context stage now rejects a schema that disagrees.
+            fields: { 订单金额: { type: 'number' as const } },
             methods: {},
           },
           variables: {},
@@ -207,7 +210,7 @@ describe('NL2SpelEngine', () => {
           functions: {},
         },
       });
-      expect(result.expression).toContain('>');
+      expect(result.expression).toBe('#订单金额 > 1000');
     });
 
     it('should extract context schema from raw objects', async () => {
