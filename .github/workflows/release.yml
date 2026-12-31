@@ -63,6 +63,8 @@ jobs:
 
       - name: Run tests
         run: pnpm -r run test --coverage --reporter=verbose
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
 
   # ═══════════════════════════════════════════════════════════════════════
   # Stage 2 — Publish to npm (OIDC Trusted Publisher)
