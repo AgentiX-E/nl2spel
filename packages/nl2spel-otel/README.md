@@ -4,7 +4,7 @@
 >
 > Optional adapter · metadata-only by default · explicit providers · pinned GenAI semantic conventions
 
-[![npm](https://img.shields.io/badge/npm-1.5.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel-otel)
+[![npm](https://img.shields.io/badge/npm-1.6.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel-otel)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel-otel/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 
@@ -66,7 +66,7 @@ const extensions = createOtelExtensions({
   meterProvider,
   loggerProvider,
   instrumentationName: '@agentix-e/nl2spel-otel',
-  instrumentationVersion: '1.5.0',
+  instrumentationVersion: '1.6.0',
 });
 ```
 

@@ -4,11 +4,21 @@ All notable changes to the NL2SpEL project.
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-31
+
 ### Added
 
 - **Extension contract and telemetry context (zero-dependency).** `new NL2SpelEngine({ extensions, telemetry })` accepts lifecycle `hooks`, append-only `promptEnrichers`, onion `llmMiddleware` and an `onDiagnostic` sink; `generate()` accepts per-call `telemetry` with `requestId`, span/log `attributes` and metric `dimensions`. Hooks are awaited in registration order and emit a typed union (`schemaVersion: 1`) covering generation start, layer decisions, validation, prompt enrichment, LLM calls, self-correction and completion or failure; all extensions fail open and never change a result or error. Reserved telemetry names (`nl2spel.*`, `gen_ai.*`, `error.type`, `exception.*`), invalid keys and values over the documented limits are dropped with a diagnostic. Without extensions or telemetry no session, request id or event object is created. See `docs/extensions.md`.
 - **Stable error codes in core.** `NL2SPEL_ERROR_CODES` exports `NL2SPEL_LOW_CONFIDENCE`, `NL2SPEL_NO_PROVIDER`, `NL2SPEL_ALL_PROVIDERS_FAILED`, `NL2SPEL_OFFLINE_UNMATCHED` and `NL2SPEL_UNCONVERTIBLE_CLAUSE`; use `codedError()` to create plain errors carrying one of them. `validation.completed` events include the validation `durationMs`.
 - **OpenTelemetry adapter `@agentix-e/nl2spel-otel`.** Optional package implementing the core extension contracts with traces (`nl2spel.generate` root, layer/validation/self-correction/enrichment child spans and GenAI `chat <model>` CLIENT spans with context propagation), metrics (the two standard GenAI histograms with pinned bucket advice plus `nl2spel.*` generation, validation, self-correction, refusal and hook-error instruments) and structured logs (`nl2spel.response.refused`, `nl2spel.llm.error`, opt-in `nl2spel.validation.failure`, `nl2spel.hook.error`). Host `attributes` reach spans and logs, host `dimensions` reach metrics with an optional allowlist; captured content is off by default and guarded by a sentinel privacy test. GenAI semantic-convention names and buckets are pinned in one module (`genai-2026-12-30`) with snapshot tests. See `docs/observability.md` and `packages/nl2spel-otel/README.md`.
+
+### Changed
+
+- **Unified package versioning.** `@agentix-e/nl2spel`, `@agentix-e/nl2spel-openai`,
+  `@agentix-e/nl2spel-webllm` and `@agentix-e/nl2spel-otel` are released together at
+  1.6.0; the provider packages and the OpenTelemetry adapter require
+  `@agentix-e/nl2spel` `>=1.6.0`. The metadata test keeps all four versions and
+  peer ranges in lockstep.
 
 ## [1.5.0] — 2026-12-30
 
