@@ -1,6 +1,6 @@
 {
   "name": "@agentix-e/nl2spel",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Natural Language → SpEL Expression Generation Engine — Core",
   "type": "module",
   "main": "./dist/index.js",
@@ -27,7 +27,7 @@
     "eval:update": "tsup src/eval/main.ts --format esm --out-dir .eval-dist --clean --silent && node .eval-dist/main.js eval/corpus.json eval/perturbations.json --write-baseline eval/baseline.json"
   },
   "dependencies": {
-    "@agentix-e/spel-ts": "^2.0.2"
+    "@agentix-e/spel-ts": "^2.1.0"
   },
   "devDependencies": {
     "tsup": "^8.5.1",

@@ -1,6 +1,6 @@
 {
   "name": "@agentix-e/nl2spel-otel",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "OpenTelemetry traces, metrics and logs for @agentix-e/nl2spel over its extension contracts",
   "type": "module",
   "main": "./dist/index.js",
@@ -28,7 +28,7 @@
     "@opentelemetry/api-logs": "^0.223.3"
   },
   "peerDependencies": {
-    "@agentix-e/nl2spel": ">=1.6.0"
+    "@agentix-e/nl2spel": ">=1.6.1"
   },
   "devDependencies": {
     "@agentix-e/nl2spel": "workspace:*",

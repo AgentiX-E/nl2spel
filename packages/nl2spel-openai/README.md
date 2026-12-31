@@ -4,7 +4,7 @@
 >
 > 7 preset providers · Custom API support · Streaming output · 80 tests (+17 optional live integration tests)
 
-[![npm](https://img.shields.io/badge/npm-1.6.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel-openai)
+[![npm](https://img.shields.io/badge/npm-1.6.1-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel-openai)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel-openai/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)
 

@@ -2,9 +2,9 @@
 
 > Natural Language → SpEL Core Engine
 >
-> Runtime dependency: `@agentix-e/spel-ts` ^2.0.2 · Four-layer hybrid architecture · 1278 tests · Chinese & English
+> Runtime dependency: `@agentix-e/spel-ts` ^2.1.0 · Four-layer hybrid architecture · 1278 tests · Chinese & English
 
-[![npm](https://img.shields.io/badge/npm-1.6.0-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel)
+[![npm](https://img.shields.io/badge/npm-1.6.1-blue.svg)](https://www.npmjs.com/package/@agentix-e/nl2spel)
 [![API Docs](https://img.shields.io/badge/docs-TypeDoc-blue)](https://agentix-e.github.io/nl2spel/api/nl2spel/)
 [![Coverage](https://img.shields.io/badge/coverage-report-blue)](https://agentix-e.github.io/nl2spel/coverage/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../../LICENSE)

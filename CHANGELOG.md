@@ -4,14 +4,20 @@ All notable changes to the NL2SpEL project.
 
 ## [Unreleased]
 
+## [1.6.1] — 2026-12-31
+
 ### Changed
 
-- **Verification moved to `@agentix-e/spel-ts` 2.1.0.** The declared dependency range stays
-  `^2.0.2`: the engine uses no 2.1.0-only API and the published 1.6.0 already accepts the
-  release. The lockfile now resolves 2.1.0 so the test suite and the offline evaluation gate
-  run against the version consumers install. Verified on 2.1.0: typecheck, format check,
-  1,278 tests at 99.85/98.62/100/99.88 coverage and the evaluation baseline with no
-  regressions.
+- **`@agentix-e/spel-ts` requirement tightened to `^2.1.0`.** The engine uses no 2.1.0-only
+  API (the tokenizer, parser and evaluator calls it makes are unchanged), but the declared
+  range now matches the version the lockfile resolves and CI tests instead of accepting
+  2.0.2. Verified on 2.1.0: format check, typecheck across all four packages, 1,278 core tests
+  at 99.85/98.62/100/99.88 coverage, 92 webllm + 28 otel + 80 openai tests and the offline
+  evaluation gate (93 corpus + 24 perturbation cases, no regressions).
+- **All four packages move to 1.6.1 in lockstep.** The provider packages and the
+  OpenTelemetry adapter require `@agentix-e/nl2spel` `>=1.6.1`; the instrumentation version
+  constant, README badges and the root dependency table follow, and the metadata test keeps
+  the four versions and peer ranges aligned.
 
 ## [1.6.0] — 2026-12-31
 

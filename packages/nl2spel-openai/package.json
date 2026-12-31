@@ -1,6 +1,6 @@
 {
   "name": "@agentix-e/nl2spel-openai",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "OpenAI-compatible LLM provider for @agentix-e/nl2spel",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@agentix-e/nl2spel": ">=1.6.0"
+    "@agentix-e/nl2spel": ">=1.6.1"
   },
   "devDependencies": {
     "@agentix-e/nl2spel": "workspace:*",

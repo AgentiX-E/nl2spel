@@ -1,6 +1,6 @@
 {
   "name": "@agentix-e/nl2spel-webllm",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "WebLLM browser-local provider for @agentix-e/nl2spel",
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,7 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@agentix-e/nl2spel": ">=1.6.0",
+    "@agentix-e/nl2spel": ">=1.6.1",
     "@mlc-ai/web-llm": "^0.2.0"
   },
   "peerDependenciesMeta": {

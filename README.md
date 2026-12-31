@@ -68,7 +68,7 @@ GBNF grammars are generated for engines that accept llama.cpp grammar constraint
 
 | Package | Description | Tests | Runtime dependencies |
 |---|---|---|---|
-| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1278 | `@agentix-e/spel-ts` ^2.0.2 |
+| [`@agentix-e/nl2spel`](./packages/nl2spel/README.md) | Core engine | 1278 | `@agentix-e/spel-ts` ^2.1.0 |
 | [`@agentix-e/nl2spel-openai`](./packages/nl2spel-openai/README.md) | LLM API provider | 80 (+17 optional live integration tests) | peer `@agentix-e/nl2spel` |
 | [`@agentix-e/nl2spel-webllm`](./packages/nl2spel-webllm/README.md) | Browser-local LLM provider | 92 | peer `@agentix-e/nl2spel`, `@mlc-ai/web-llm` |
 | [`@agentix-e/nl2spel-otel`](./packages/nl2spel-otel/README.md) | OpenTelemetry traces, metrics and logs (optional) | 28 | `@opentelemetry/api`, `@opentelemetry/api-logs`; peer `@agentix-e/nl2spel` |
