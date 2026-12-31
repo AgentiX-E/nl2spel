@@ -53,7 +53,7 @@ importers:
     dependencies:
       '@agentix-e/spel-ts':
         specifier: ^2.0.2
-        version: 2.0.2
+        version: 2.1.0
     devDependencies:
       tsup:
         specifier: ^8.5.1
@@ -126,8 +126,8 @@ importers:
 
 packages:
 
-  '@agentix-e/spel-ts@2.0.2':
-    resolution: {integrity: sha512-9TBhQdN8zwainN1eQCvtxF5SLG1mwpiEX4MofXl/2y9my8mj0nWN0VjgOK1Kox/mHMWkr9xv+yUD8QLR5rFbvQ==}
+  '@agentix-e/spel-ts@2.1.0':
+    resolution: {integrity: sha512-WpTaptn1pQvL2tbuw7ye3GaW/AA/JwGz3gRd/NJMDhI0S09XN5bkChRLWB05g1QaKxAf6ihCByEGkaNfPJmLeA==}
 
   '@babel/helper-string-parser@7.29.20':
     resolution: {integrity: sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew==}
@@ -1272,7 +1272,7 @@ packages:
 
 snapshots:
 
-  '@agentix-e/spel-ts@2.0.2': {}
+  '@agentix-e/spel-ts@2.1.0': {}
 
   '@babel/helper-string-parser@7.29.20': {}
 
